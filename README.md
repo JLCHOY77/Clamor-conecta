@@ -1,4 +1,4 @@
-# Registro de personas
+# Clamor Conecta — Clamor en el Barrio Panamá
 
 Aplicación web en español para guardar expedientes con fotografía y controlar ingresos, salidas y reingresos por sucursal. Cada cédula tiene un único expediente; cada visita conserva su propio ingreso y salida.
 
@@ -140,3 +140,6 @@ Las migraciones aplicadas son inmutables. Para cambios de esquema posteriores, a
 - `tests/`: comprobaciones reproducibles.
 - `.openai/hosting.json`: identidad y recursos del Site.
 - `API-CONTRACT.md`: contrato de las operaciones para mantenimiento.
+
+## Identidad visual
+Nombre: Clamor Conecta. Logo original proporcionado por Clamor en el Barrio Panamá, sin alteraciones. Colores de marca: rojo #BD2229, blanco y carbón #242124. Los colores de estado conservan su significado.
