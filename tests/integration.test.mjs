@@ -1,0 +1,343 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import { Miniflare } from 'miniflare';
+import ExcelJS from 'exceljs';
+import { PDFDocument } from 'pdf-lib';
+import { verifyBackup } from '../scripts/backup-verify.mjs';
+
+// Only the platform identity/context is injected. All business handlers, D1 SQL,
+// R2 objects, exports and audit operations are the application implementation.
+const root = resolve(import.meta.dirname, '..');
+const owner = { userId:'test-owner',email:'owner@example.test',displayName:'Administradora de pruebas',fullName:'Administradora de pruebas' };
+const operator = { userId:'test-operator',email:'operator@example.test',displayName:'Operadora',fullName:'Operadora' };
+const viewer = { userId:'test-viewer',email:'viewer@example.test',displayName:'Consulta',fullName:'Consulta' };
+const base = 'https://registro.test';
+
+await test('Integración con D1 y R2 reales en un entorno temporal', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'registro-integration-'));
+  const mf = new Miniflare({modules:true,script:'export default {fetch(){return new Response("test");}}',compatibilityDate:'2026-05-15',cf:false,compatibilityFlags:['nodejs_compat'],d1Databases:['DB','RESTORE_DB'],r2Buckets:['BUCKET','RESTORE_BUCKET']});
+  let handle;
+  let state;
+  let person;
+  let second;
+  let visit;
+  let adminId;
+  let operatorId;
+  let viewerId;
+  try {
+    const DB = await mf.getD1Database('DB');
+    const BUCKET = await mf.getR2Bucket('BUCKET');
+    globalThis.__registroTestEnv = {DB,BUCKET};
+    globalThis.__registroTestIdentity = owner;
+    const sqlFiles = (await readdir(join(root,'drizzle'))).filter(f=>f.endsWith('.sql')).sort();
+    assert.ok(sqlFiles.length, 'Debe existir al menos una migración real');
+    for (const file of sqlFiles) {
+      const sql = await readFile(join(root,'drizzle',file),'utf8');
+      for (const statement of sql.split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean)) await DB.prepare(statement).run();
+    }
+    const built = await build({stdin:{contents:'export { handle } from "./lib/server/api.ts";',resolveDir:root,sourcefile:'test-entry.ts'},bundle:true,write:false,format:'esm',platform:'node',target:'node22',packages:'external',plugins:[{name:'test-platform-context',setup(b){
+      b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'platform-env',namespace:'registro-test'}));
+      b.onLoad({filter:/.*/,namespace:'registro-test'},()=>({contents:'export const env = globalThis.__registroTestEnv;',loader:'js'}));
+      b.onLoad({filter:/[\\/]app[\\/]chatgpt-auth\.ts$/},()=>({contents:'export async function getChatGPTUser(){return globalThis.__registroTestIdentity ?? null;}',loader:'js'}));
+    }}]});
+    // Keep generated module under this project so external npm imports resolve.
+    const moduleFile = join(root,'tests',`.integration-${process.pid}.mjs`);
+    await writeFile(moduleFile,built.outputFiles[0].text);
+    t.after(async()=>{await rm(moduleFile,{force:true});});
+    ({handle} = await import(pathToFileURL(moduleFile).href));
+    async function request(path,options={},identity=owner){
+      globalThis.__registroTestIdentity = identity;
+      const response = await handle(new Request(base+path,{...options,headers:{origin:base,...options.headers}}));
+      return response;
+    }
+    async function json(path,options={},identity=owner){const r=await request(path,options,identity);const data=await r.json();return {status:r.status,data};}
+    const action = (action,payload,identity=owner)=>json('/api/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,payload})},identity);
+    async function savePerson(overrides={}){const r=await action('person.save',{first_name:'Ana María',last_name:'Pérez',cedula:'8-123-456',declared_age:32,occupation:'Docente',notes:'Persona ficticia de prueba',...overrides});assert.equal(r.status,200,JSON.stringify(r.data));return r.data.id;}
+
+    await t.test('AC5: sin identidad no se consultan datos ni se configura el sistema',async()=>{
+      assert.equal((await json('/api/state',{},null)).status,401);
+      assert.equal((await json('/api/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'},null)).status,401);
+    });
+    await t.test('AC4/5: inicialización única y cuatro sucursales',async()=>{
+      const initial=await json('/api/state');assert.equal(initial.status,200);assert.equal(initial.data.needs_setup,true);
+      const setup=await json('/api/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(setup.status,200,JSON.stringify(setup.data));
+      state=(await json('/api/state')).data;adminId=state.user.id;
+      assert.equal(state.user.role,'admin');assert.equal(state.branches.length,4);
+      assert.deepEqual(state.branches.map(x=>x.name).sort(),['Central','San Miguelito','Chorrera','Chiriquí'].sort());
+      assert.ok((await json('/api/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status>=400);
+    });
+    await t.test('AC5/9: invitación obligatoria y rechazo de origen ajeno',async()=>{
+      assert.equal((await json('/api/state',{}, {...viewer,email:'unknown@example.test'})).status,403);
+      const csrf=await request('/api/action',{method:'POST',headers:{origin:'https://otro.test','content-type':'application/json'},body:JSON.stringify({action:'branch.save',payload:{name:'No debe crearse'}})});assert.equal(csrf.status,403);
+    });
+    await t.test('AC1: expediente válido y cédula normalizada única',async()=>{
+      person=await savePerson();assert.ok(person);
+      assert.equal((await action('person.save',{first_name:'Otra',last_name:'Persona',cedula:'8 123456',declared_age:20,occupation:'Prueba'})).status,409);
+      const listed=await json('/api/data?view=people&q=ana%20maria');assert.equal(listed.status,200);assert.ok(listed.data.rows.some(p=>p.id===person));
+      const accent=await json('/api/data?view=people&q=perez');assert.ok(accent.data.rows.some(p=>p.id===person));
+    });
+    await t.test('AC1: edades y datos inválidos se rechazan',async()=>{
+      for(const changes of [{first_name:'  '},{declared_age:-1},{declared_age:121},{declared_age:2.5},{birth_date:'2999-01-01',declared_age:null}]){
+        const r=await action('person.save',{first_name:'Prueba',last_name:'Inválida',cedula:'INV-'+JSON.stringify(changes),occupation:'Prueba',declared_age:20,...changes});assert.equal(r.status,400,JSON.stringify(r));
+      }
+      second=await savePerson({cedula:'0-1-2',first_name:'Bebé',declared_age:0});
+      const p=(await json('/api/data?view=people&person='+second)).data.rows[0];assert.equal(p.age,0);
+    });
+    await t.test('AC3: ingreso, estado y bloqueo de ingreso duplicado',async()=>{
+      const r=await action('visit.enter',{person_id:person,branch_id:state.branches[0].id});assert.equal(r.status,200,JSON.stringify(r));visit=r.data.id;
+      const present=await json('/api/data?view=present');assert.ok(present.data.rows.some(v=>v.id===visit));
+      const p=(await json('/api/data?view=people&person='+person)).data.rows[0];assert.equal(p.status,'inside');
+      assert.equal((await action('visit.enter',{person_id:person,branch_id:state.branches[1].id})).status,409);
+    });
+    await t.test('AC3: dos ingresos simultáneos producen solo una visita abierta',async()=>{
+      const results=await Promise.all([action('visit.enter',{person_id:second,branch_id:state.branches[0].id}),action('visit.enter',{person_id:second,branch_id:state.branches[1].id})]);
+      assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+      const count=await DB.prepare('SELECT COUNT(*) AS n FROM visits WHERE person_id=? AND exit_at IS NULL AND voided_at IS NULL').bind(second).first();assert.equal(count.n,1);
+    });
+    await t.test('AC3/4: sucursal desactivada permite salida y rechaza nuevo ingreso',async()=>{
+      const b=state.branches[0];assert.equal((await action('branch.save',{...b,active:0})).status,200);
+      assert.equal((await action('visit.exit',{id:visit,exit_notes:'Salida de prueba'})).status,200);
+      assert.equal((await action('visit.enter',{person_id:person,branch_id:b.id})).status,400);
+      assert.equal((await action('visit.exit',{id:visit})).status,409);
+      assert.equal((await action('visit.enter',{person_id:person,branch_id:state.branches[1].id})).status,200);
+      const history=(await json('/api/data?view=visits&person='+person)).data;assert.equal(history.total,2);
+      await action('branch.save',{...b,active:1});
+    });
+    await t.test('AC3/8: fechas futuras, salida anterior y superposición se rechazan',async()=>{
+      const p=await savePerson({cedula:'H-1',first_name:'Historial'});
+      const future=new Date(Date.now()+86400000).toISOString();
+      assert.equal((await action('visit.enter',{person_id:p,branch_id:state.branches[0].id,entry_at:future,reason:'Prueba'})).status,400);
+      const entry=new Date(Date.now()-86400000).toISOString(), exit=new Date(Date.now()-82800000).toISOString();
+      const v=await action('visit.enter',{person_id:p,branch_id:state.branches[0].id,entry_at:entry,reason:'Carga histórica de prueba'});assert.equal(v.status,200,JSON.stringify(v));
+      assert.equal((await action('visit.exit',{id:v.data.id,exit_at:new Date(Date.now()-90000000).toISOString(),reason:'Prueba'})).status,400);
+      assert.equal((await action('visit.exit',{id:v.data.id,exit_at:exit,reason:'Carga histórica de prueba'})).status,200);
+      assert.equal((await action('visit.enter',{person_id:p,branch_id:state.branches[1].id,entry_at:new Date(Date.now()-84600000).toISOString(),reason:'Prueba solapamiento'})).status,409);
+      assert.equal((await action('visit.void',{id:v.data.id,reason:''})).status,400);
+      assert.equal((await action('visit.void',{id:v.data.id,reason:'Anulación de prueba'})).status,200);
+      const audit=(await json('/api/data?view=audit')).data.rows;assert.ok(audit.some(a=>a.reason==='Anulación de prueba'));
+    });
+    await t.test('AC5: roles, sucursales y permisos aplicados en servidor',async()=>{
+      let r=await action('user.save',{email:operator.email,name:'Operadora',role:'operator',active:1,can_export:0,branch_ids:[state.branches[0].id]});assert.equal(r.status,200,JSON.stringify(r));operatorId=r.data.id;
+      r=await action('user.save',{email:viewer.email,name:'Consulta',role:'viewer',active:1,can_export:0,branch_ids:[state.branches[0].id]});assert.equal(r.status,200);viewerId=r.data.id;
+      assert.equal((await action('person.save',{first_name:'No',last_name:'Debe',cedula:'NO',declared_age:20,occupation:'Prueba'},viewer)).status,403);
+      assert.equal((await action('branch.save',{name:'No permitida'},operator)).status,403);
+      assert.equal((await action('visit.enter',{person_id:person,branch_id:state.branches[1].id},operator)).status,403);
+      assert.equal((await json('/api/data?view=users',{},operator)).status,403);
+      assert.equal((await request('/api/export?report=people&format=xlsx',{},viewer)).status,403);
+      const visits=await json('/api/data?view=visits',{},operator);assert.ok(visits.data.rows.every(v=>v.branch_id===state.branches[0].id));
+      assert.equal((await json('/api/data?view=visits&branch='+state.branches[1].id,{},operator)).status,403);
+      assert.ok((await action('user.save',{id:adminId,email:owner.email,name:'Admin',role:'viewer',active:0,can_export:0,branch_ids:[]})).status>=400);
+      assert.equal((await action('user.save',{id:viewerId,email:viewer.email,name:'Consulta',role:'viewer',active:0,can_export:0,branch_ids:[state.branches[0].id]})).status,200);
+      assert.equal((await json('/api/state',{},viewer)).status,403);
+    });
+    await t.test('AC9: fotos privadas, contenido real y vista posterior',async()=>{
+      assert.equal((await request('/api/photo/'+person,{},null)).status,401);
+      const bad=new FormData();bad.set('file',new File(['no es una imagen'],'foto.png',{type:'image/png'}));
+      assert.equal((await request('/api/photo/'+person,{method:'POST',body:bad})).status,400);
+      const png=await readFile(join(root,'tests/fixtures/valid.png'));
+      const good=new FormData();good.set('file',new File([png],'foto.png',{type:'image/png'}));
+      const uploaded=await request('/api/photo/'+person,{method:'POST',body:good});assert.equal(uploaded.status,200,await uploaded.text());
+      const image=await request('/api/photo/'+person);assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/image\/png/);assert.ok((await image.arrayBuffer()).byteLength>0);
+    });
+    await t.test('AC7: Excel y PDF reales con filtros y cédulas como texto',async()=>{
+      const xlsx=await request('/api/export?report=people&format=xlsx&q=ana');assert.equal(xlsx.status,200);
+      const buffer=Buffer.from(await xlsx.arrayBuffer());assert.equal(buffer.subarray(0,2).toString(),'PK');
+      const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(buffer);const values=[];workbook.eachSheet(s=>s.eachRow(r=>r.eachCell(c=>values.push(c.value))));assert.ok(values.includes('8-123-456'));assert.ok(!values.includes('0-1-2'));
+      const pdf=await request('/api/export?report=people&format=pdf');assert.equal(pdf.status,200);const doc=await PDFDocument.load(await pdf.arrayBuffer());assert.ok(doc.getPageCount()>=1);
+      assert.equal((await request('/api/export?report=history&format=pdf')).status,400);
+    });
+    async function spreadsheet(query,identity=owner){
+      const response=await request('/api/export?'+new URLSearchParams({format:'xlsx',...query}),{},identity);
+      assert.equal(response.status,200,await response.clone().text());
+      const wb=new ExcelJS.Workbook();await wb.xlsx.load(Buffer.from(await response.arrayBuffer()));
+      const sh=wb.worksheets[0],headers=sh.getRow(5).values.slice(1),rows=[];
+      for(let n=6;n<=sh.rowCount;n++)rows.push(sh.getRow(n).values.slice(1));
+      return {headers,rows,wb};
+    }
+    async function closedVisit(person_id,branch_id,entry_at,exit_at){
+      const entered=await action('visit.enter',{person_id,branch_id,entry_at,reason:'Visita histórica de prueba'});assert.equal(entered.status,200,JSON.stringify(entered));
+      if(exit_at){const exited=await action('visit.exit',{id:entered.data.id,exit_at,reason:'Salida histórica de prueba'});assert.equal(exited.status,200,JSON.stringify(exited));}
+      return entered.data.id;
+    }
+    await t.test('AC1/2: edición de expediente y edad por cumpleaños real',async()=>{
+      const p=await savePerson({cedula:'EDIT-1',first_name:'Nombre original'});
+      const updated=await action('person.save',{id:p,first_name:'Nombre editado',last_name:'Verificada',cedula:'EDIT-1',occupation:'Analista',birth_date:'2000-12-31',notes:'Cambio conservado'});assert.equal(updated.status,200);
+      const record=(await json('/api/data?view=people&person='+p)).data.rows[0];
+      const localToday=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Panama',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      const expected=Number(localToday.slice(0,4))-2000-(localToday.slice(5)<'12-31'?1:0);
+      assert.equal(record.age,expected);assert.equal(record.first_name,'Nombre editado');assert.equal(record.notes,'Cambio conservado');assert.equal(record.declared_age,null);
+    });
+    await t.test('AC2: paginación estable sin duplicados ni omisiones con nombres iguales',async()=>{
+      const ids=[];for(let i=0;i<7;i++)ids.push(await savePerson({cedula:'PAGE-'+i,first_name:'Mismo nombre',last_name:'Paginación'}));
+      const query='/api/data?view=people&q=paginacion&sort=name';
+      const full=(await json(query+'&pageSize=100')).data.rows.map(x=>x.id),paged=[];
+      for(let page=1;page<=3;page++){const r=(await json(query+'&pageSize=3&page='+page)).data;assert.equal(r.total,7);paged.push(...r.rows.map(x=>x.id));}
+      assert.deepEqual(paged,full);assert.equal(new Set(paged).size,7);assert.deepEqual([...paged].sort(),[...ids].sort());
+    });
+    await t.test('AC4: nueva sucursal, normalización y renombre conservan historial',async()=>{
+      const b=await action('branch.save',{name:'Sucursal de pruebas',address:'Dirección ficticia',active:1});assert.equal(b.status,200);
+      assert.equal((await action('branch.save',{name:'  SUCURSAL   DE PRUEBAS  ',active:1})).status,409);
+      const p=await savePerson({cedula:'BRANCH-1'});const v=await closedVisit(p,b.data.id,'2020-01-01T15:00:00.000Z','2020-01-01T16:00:00.000Z');
+      assert.equal((await action('branch.save',{id:b.data.id,name:'Sucursal renombrada',active:1})).status,200);
+      const row=(await json('/api/data?view=visits&person='+p)).data.rows.find(x=>x.id===v);assert.equal(row.branch_name,'Sucursal renombrada');
+    });
+    const scopedViewer={userId:'test-scoped-viewer',email:'scoped@example.test',displayName:'Consulta limitada',fullName:'Consulta limitada'};
+    let scopedViewerId,confidential,restrictedPerson;
+    await t.test('AC5/9 A: visita histórica autorizada no revela presencia actual de otra sucursal',async()=>{
+      const r=await action('user.save',{email:scopedViewer.email,name:scopedViewer.displayName,role:'viewer',active:1,can_export:1,branch_ids:[state.branches[0].id]});assert.equal(r.status,200);scopedViewerId=r.data.id;
+      confidential=await savePerson({cedula:'SCOPE-1',first_name:'Confidencial'});
+      await closedVisit(confidential,state.branches[0].id,'2020-02-01T15:00:00.000Z','2020-02-01T16:00:00.000Z');
+      await closedVisit(confidential,state.branches[1].id,'2020-02-02T15:00:00.000Z',null);
+      const visible=(await json('/api/data?view=people&person='+confidential,{},scopedViewer)).data.rows;assert.equal(visible.length,1);
+      assert.equal(visible[0].status,'outside');for(const key of ['current_branch','current_branch_id','open_visit_id'])assert.equal(visible[0][key],null,key+' debe estar oculto');
+      assert.equal((await json('/api/data?view=people&status=inside&person='+confidential,{},scopedViewer)).data.total,0);
+      assert.equal((await json('/api/data?view=people&status=outside&person='+confidential,{},scopedViewer)).data.total,1);
+      assert.equal((await json('/api/data?view=people&branch='+state.branches[1].id,{},scopedViewer)).status,403);
+      const exported=await spreadsheet({report:'people',q:'Confidencial'},scopedViewer);assert.equal(exported.rows.length,1);
+      assert.equal(exported.rows[0][exported.headers.indexOf('Estado')],'Fuera');assert.ok(!exported.rows.flat().includes(state.branches[1].name));
+    });
+    await t.test('AC5/9: consulta no accede a expediente ni foto exclusivamente ajenos',async()=>{
+      restrictedPerson=await savePerson({cedula:'SECRET-1',first_name:'Solo otra sucursal'});
+      await closedVisit(restrictedPerson,state.branches[1].id,'2020-03-01T15:00:00.000Z','2020-03-01T16:00:00.000Z');
+      const file=new FormData();file.set('file',new File([await readFile(join(root,'tests/fixtures/valid.png'))],'photo.png',{type:'image/png'}));assert.equal((await request('/api/photo/'+restrictedPerson,{method:'POST',body:file})).status,200);
+      assert.equal((await json('/api/data?view=people&person='+restrictedPerson,{},scopedViewer)).data.total,0);
+      assert.equal((await request('/api/photo/'+restrictedPerson,{},scopedViewer)).status,403);
+    });
+    await t.test('AC5: exportación y asignaciones revocadas surten efecto inmediatamente',async()=>{
+      assert.equal((await action('user.save',{id:scopedViewerId,email:scopedViewer.email,name:scopedViewer.displayName,role:'viewer',active:1,can_export:0,branch_ids:[]})).status,200);
+      assert.equal((await request('/api/export?report=people&format=xlsx',{},scopedViewer)).status,403);
+      assert.equal((await json('/api/data?view=people',{},scopedViewer)).data.total,0);
+      assert.equal((await json('/api/data?view=visits',{},scopedViewer)).data.total,0);
+      assert.equal((await json('/api/dashboard',{},scopedViewer)).data.people,0);
+    });
+    await t.test('AC9 B: PNG, JPEG y WebP válidos se conservan byte por byte',async()=>{
+      for(const [extension,type] of [['png','image/png'],['jpg','image/jpeg'],['webp','image/webp']]){
+        const bytes=await readFile(join(root,'tests/fixtures/valid.'+extension)),form=new FormData();form.set('file',new File([bytes],'valid.'+extension,{type}));
+        const result=await request('/api/photo/'+person,{method:'POST',body:form});assert.equal(result.status,200,await result.text());
+        const downloaded=await request('/api/photo/'+person);assert.equal(downloaded.headers.get('content-type'),type);assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),bytes);
+      }
+    });
+    await t.test('AC9 B: cabeceras falsas, truncamientos y exceso de tamaño no sustituyen foto válida',async()=>{
+      const png=await readFile(join(root,'tests/fixtures/valid.png'));
+      const valid=new FormData();valid.set('file',new File([png],'valid.png',{type:'image/png'}));assert.equal((await request('/api/photo/'+person,{method:'POST',body:valid})).status,200);
+      const invalid=[Buffer.from('89504e470d0a1a0a00000000494844520000000000000000','hex'),png.subarray(0,png.length-8),Buffer.from([255,216,255,224,0,0,255,217]),Buffer.from('RIFF0000WEBPVP8X0000000000000000')];
+      for(const bytes of invalid){const form=new FormData();form.set('file',new File([bytes],'false.png',{type:'image/png'}));assert.equal((await request('/api/photo/'+person,{method:'POST',body:form})).status,400);}
+      const oversized=new FormData();oversized.set('file',new File([Buffer.alloc(5*1024*1024+1)],'large.png',{type:'image/png'}));assert.equal((await request('/api/photo/'+person,{method:'POST',body:oversized})).status,400);
+      assert.deepEqual(Buffer.from(await (await request('/api/photo/'+person)).arrayBuffer()),png);
+    });
+    await t.test('AC8: corrección autorizada conserva segundos y auditoría exacta de antes y después',async()=>{
+      const p=await savePerson({cedula:'CORRECT-1'}),b=state.branches[0].id;
+      await closedVisit(p,b,'2021-01-01T15:00:30.123Z','2021-01-01T15:01:30.456Z');
+      const v=await closedVisit(p,b,'2021-01-01T15:01:40.789Z','2021-01-01T15:02:00.999Z');
+      const before=await DB.prepare('SELECT * FROM visits WHERE id=?').bind(v).first();
+      const payload={id:v,branch_id:b,entry_at:before.entry_at,exit_at:before.exit_at,entry_notes:'Observación corregida',exit_notes:before.exit_notes,reason:'Corrección solo de observaciones'};
+      assert.equal((await action('visit.correct',payload)).status,200);
+      const after=await DB.prepare('SELECT * FROM visits WHERE id=?').bind(v).first();assert.equal(after.entry_at,before.entry_at);assert.equal(after.exit_at,before.exit_at);assert.equal(after.entry_notes,'Observación corregida');
+      const row=await DB.prepare("SELECT * FROM audit WHERE action='visit.correct' AND entity_id=?").bind(v).first();assert.equal(row.reason,payload.reason);assert.deepEqual(JSON.parse(row.before_json),before);assert.deepEqual(JSON.parse(row.after_json),after);
+      const count=await DB.prepare('SELECT COUNT(*) AS n FROM audit WHERE entity_id=?').bind(v).first();
+      for(const [changes,identity,status] of [[{},operator,403],[{reason:''},owner,400],[{entry_at:'2021-01-01T15:01:00.000Z'},owner,409]]){const r=await action('visit.correct',{...payload,...changes},identity);assert.equal(r.status,status,JSON.stringify(r));}
+      assert.deepEqual(await DB.prepare('SELECT * FROM visits WHERE id=?').bind(v).first(),after);assert.equal((await DB.prepare('SELECT COUNT(*) AS n FROM audit WHERE entity_id=?').bind(v).first()).n,count.n);
+    });
+    await t.test('AC6: panel cuenta por evento del día Panamá, sucursal y excluye anulaciones',async()=>{
+      const created=await action('branch.save',{name:'Panel de pruebas',active:1});assert.equal(created.status,200);const branch=created.data.id;
+      const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Panama',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      const start=day+'T05:00:00.000Z',before=new Date(Date.parse(start)-1000).toISOString();
+      const p1=await savePerson({cedula:'DASH-1'}),p2=await savePerson({cedula:'DASH-2'}),p3=await savePerson({cedula:'DASH-VOID'});
+      await closedVisit(p1,branch,before,start);await closedVisit(p2,branch,start,null);const v=await closedVisit(p3,branch,start,null);assert.equal((await action('visit.void',{id:v,reason:'Excluir de métricas'})).status,200);
+      const dashboard=await json('/api/dashboard?branch='+branch);assert.equal(dashboard.status,200);assert.equal(dashboard.data.present,1);assert.equal(dashboard.data.entries,1);assert.equal(dashboard.data.exits,1);
+      assert.equal(dashboard.data.by_branch.length,1);assert.equal(dashboard.data.by_branch[0].id,branch);assert.ok(dashboard.data.recent.every(x=>!x.voided_at&&x.branch_id===branch));
+      assert.equal((await json('/api/dashboard?branch='+branch,{},operator)).status,403);
+      const scoped=await json('/api/dashboard',{},operator);assert.ok(scoped.data.by_branch.every(x=>x.id===state.branches[0].id));
+    });
+    let reportBranch,reportPerson,offsetVisit;
+    await t.test('AC7 C: reportes por ingreso/salida respetan límites Panamá y no filtros ocultos',async()=>{
+      const b=await action('branch.save',{name:'Reportes de pruebas',active:1});assert.equal(b.status,200);reportBranch=b.data.id;
+      const pBefore=await savePerson({cedula:'REPORT-BEFORE'});reportPerson=await savePerson({cedula:'REPORT-START'});const pLast=await savePerson({cedula:'REPORT-LAST'}),pAfter=await savePerson({cedula:'REPORT-AFTER'}),pVoid=await savePerson({cedula:'REPORT-VOID'});
+      await closedVisit(pBefore,reportBranch,'2020-06-02T04:59:59.999Z','2020-06-02T05:00:00.000Z');
+      await closedVisit(reportPerson,reportBranch,'2020-06-02T05:00:00.000Z','2020-06-03T05:00:00.000Z');
+      await closedVisit(pLast,reportBranch,'2020-06-03T04:59:59.999Z',null);await closedVisit(pAfter,reportBranch,'2020-06-03T05:00:00.000Z',null);
+      const v=await closedVisit(pVoid,reportBranch,'2020-06-02T12:00:00.000Z','2020-06-02T13:00:00.000Z');await action('visit.void',{id:v,reason:'Anulación para métricas'});
+      const query={branch:reportBranch,from:'2020-06-02',to:'2020-06-02',person:pBefore,dateField:'exit'};
+      const entries=await spreadsheet({report:'entries',...query});assert.deepEqual(entries.rows.map(r=>r[2]).sort(),['REPORT-LAST','REPORT-START']);
+      const exits=await spreadsheet({report:'exits',...query,dateField:'entry'});assert.deepEqual(exits.rows.map(r=>r[2]),['REPORT-BEFORE']);
+      const branches=await spreadsheet({report:'branches',...query});assert.equal(branches.rows.length,1);assert.equal(branches.rows[0][0],'Reportes de pruebas');assert.equal(Number(branches.rows[0][1]),2);
+      const daily=await spreadsheet({report:'daily',...query});assert.equal(daily.rows.length,1);assert.equal(daily.rows[0][0],'02/06/2020');assert.equal(Number(daily.rows[0][1]),2);assert.equal(Number(daily.rows[0][2]),1);
+    });
+    await t.test('AC7: todas las familias exportan Excel y PDF funcionales',async()=>{
+      const present=await spreadsheet({report:'present',branch:reportBranch,person:'persona-oculta'});assert.deepEqual(present.rows.map(r=>r[2]).sort(),['REPORT-AFTER','REPORT-LAST']);
+      const history=await spreadsheet({report:'history',person:reportPerson});assert.equal(history.rows.length,1);assert.equal(history.rows[0][2],'REPORT-START');
+      const voids=await spreadsheet({report:'void',branch:reportBranch});assert.equal(voids.rows.length,1);assert.equal(voids.rows[0][2],'REPORT-VOID');assert.equal(voids.rows[0][6],'Anulado');
+      const people=await spreadsheet({report:'people',q:'REPORT',person:'persona-oculta'});assert.equal(people.rows.length,5);
+      for(const report of ['people','present','entries','exits','history','branches','daily','void']){
+        const q={report,format:'pdf',...(report==='history'?{person:reportPerson}:{branch:reportBranch})};
+        const response=await request('/api/export?'+new URLSearchParams(q));assert.equal(response.status,200);assert.ok((await PDFDocument.load(await response.arrayBuffer())).getPageCount()>=1);
+      }
+    });
+    await t.test('AC7: Excel neutraliza textos con apariencia de fórmula',async()=>{
+      await savePerson({cedula:'FORM-1',first_name:'=SUM(1,2)',occupation:'+Ocupación'});
+      const result=await spreadsheet({report:'people',q:'FORM-1'});assert.equal(result.rows.length,1);assert.equal(result.rows[0][0],"'=SUM(1,2)");assert.equal(result.rows[0][4],"'+Ocupación");assert.equal(typeof result.wb.worksheets[0].getRow(6).getCell(1).value,'string');
+    });
+    await t.test('AC3 F: SQL compara instantes con offsets, rechaza inválidos y protege UPDATE',async()=>{
+      const p=await savePerson({cedula:'OFFSET-1'}),b=state.branches[0].id,timestamp=new Date().toISOString();offsetVisit='offset-test-first';
+      const insert=(id,entry,exit)=>DB.prepare('INSERT INTO visits(id,person_id,branch_id,entry_at,exit_at,entry_user,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(id,p,b,entry,exit,'Prueba SQL',timestamp,timestamp).run();
+      await insert(offsetVisit,'2020-01-01T10:00:00-05:00','2020-01-01T11:00:00-05:00');
+      await assert.rejects(()=>insert('offset-overlap','2020-01-01T15:30:00.000Z','2020-01-01T16:30:00.000Z'),/overlap/i);
+      await assert.rejects(()=>insert('invalid-time','fecha-no-válida','2020-01-02T16:30:00.000Z'),/invalid|date/i);
+      await assert.rejects(()=>insert('reversed-time','2020-01-02T16:00:00.000Z','2020-01-02T10:00:00-05:00'),/invalid|date/i);
+      await insert('offset-adjacent','2020-01-01T16:00:00.000Z','2020-01-01T17:00:00.000Z');
+      await assert.rejects(()=>DB.prepare('UPDATE visits SET entry_at=? WHERE id=?').bind('2020-01-01T15:59:00.000Z','offset-adjacent').run(),/overlap/i);
+      assert.equal((await DB.prepare('SELECT entry_at FROM visits WHERE id=?').bind('offset-adjacent').first()).entry_at,'2020-01-01T16:00:00.000Z');
+    });
+    await t.test('AC8: auditoría no se puede editar ni borrar directamente',async()=>{
+      await assert.rejects(()=>DB.prepare('UPDATE audit SET reason=?').bind('Alteración').run());
+      await assert.rejects(()=>DB.prepare('DELETE FROM audit').run());
+    });
+    let downloadedBackup;
+    await t.test('AC10: copia completa incluye datos y foto y no permite acceso operador',async()=>{
+      assert.equal((await request('/api/backup',{},operator)).status,403);
+      assert.equal((await action('backup.create',{})).status,200);
+      const response=await request('/api/backup');assert.equal(response.status,200);const backup=await response.json();downloadedBackup=backup;verifyBackup(backup);
+      const text=JSON.stringify(backup);assert.ok(text.includes('8-123-456'));assert.ok(text.includes('image/png')||text.includes('photos')||text.includes('files'));
+      const updated=(await json('/api/state')).data;assert.ok(updated.last_backup);
+    });
+    await t.test('AC10: restauración íntegra en base nueva y rechazo previo de copia alterada',async()=>{
+      const restoreDB=await mf.getD1Database('RESTORE_DB'),restoreBucket=await mf.getR2Bucket('RESTORE_BUCKET');
+      for(const file of sqlFiles){const sql=await readFile(join(root,'drizzle',file),'utf8');for(const statement of sql.split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean))await restoreDB.prepare(statement).run();}
+      globalThis.__registroTestEnv.DB=restoreDB;globalThis.__registroTestEnv.BUCKET=restoreBucket;
+      assert.equal((await json('/api/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,200);
+      const altered=structuredClone(downloadedBackup);altered.data.people[0].first_name='Contenido alterado';
+      const bad=new FormData();bad.set('reason','Prueba de integridad');bad.set('file',new File([JSON.stringify(altered)],'alterado.json',{type:'application/json'}));
+      const rejected=await request('/api/restore',{method:'POST',body:bad});assert.equal(rejected.status,400,await rejected.text());
+      assert.equal((await json('/api/data?view=people')).data.total,0,'El rechazo no debe insertar expedientes');
+      const fakePhoto=structuredClone(downloadedBackup),fakeBytes=Buffer.from('89504e470d0a1a0a00000000494844520000000000000000','hex');
+      fakePhoto.photos[0]={...fakePhoto.photos[0],base64:fakeBytes.toString('base64'),size:fakeBytes.length,sha256:createHash('sha256').update(fakeBytes).digest('hex')};
+      const fakeForm=new FormData();fakeForm.set('reason','Fotografía estructuralmente inválida');fakeForm.set('file',new File([JSON.stringify(fakePhoto)],'fake-photo.json',{type:'application/json'}));
+      const invalidPhoto=await request('/api/restore',{method:'POST',body:fakeForm});assert.equal(invalidPhoto.status,400,await invalidPhoto.text());
+      assert.equal((await json('/api/data?view=people')).data.total,0);
+      const overlapping=structuredClone(downloadedBackup),originalOffset=overlapping.data.visits.find(v=>v.id===offsetVisit);
+      overlapping.data.visits.push({...originalOffset,id:'restore-overlap',entry_at:'2020-01-01T15:30:00.000Z',exit_at:'2020-01-01T16:30:00.000Z'});
+      overlapping.data_sha256=createHash('sha256').update(JSON.stringify(overlapping.data)).digest('hex');
+      const overlapForm=new FormData();overlapForm.set('reason','Superposición con zonas diferentes');overlapForm.set('file',new File([JSON.stringify(overlapping)],'overlap.json',{type:'application/json'}));
+      const invalidOverlap=await request('/api/restore',{method:'POST',body:overlapForm});assert.equal(invalidOverlap.status,409,await invalidOverlap.text());
+      assert.equal((await json('/api/data?view=people')).data.total,0,'La restauración rechazada debe revertir sus filas');
+      const good=new FormData();good.set('reason','Restauración comprobada en entorno temporal');good.set('file',new File([JSON.stringify(downloadedBackup)],'respaldo.json',{type:'application/json'}));
+      const restored=await request('/api/restore',{method:'POST',body:good});assert.equal(restored.status,200,await restored.text());
+      assert.equal((await json('/api/data?view=people')).data.total,downloadedBackup.data.people.length);
+      assert.deepEqual(Buffer.from(await (await request('/api/photo/'+person)).arrayBuffer()),await readFile(join(root,'tests/fixtures/valid.png')));
+      for(const original of downloadedBackup.data.visits){const row=await restoreDB.prepare('SELECT * FROM visits WHERE id=?').bind(original.id).first();assert.equal(row.entry_at,new Date(original.entry_at).toISOString());assert.equal(row.exit_at,original.exit_at?new Date(original.exit_at).toISOString():null);assert.equal(row.entry_notes,original.entry_notes);for(const responsible of ['entry_user','exit_user','void_user'])assert.equal(row[responsible],original[responsible]);}
+      const restoredOperator=(await json('/api/state',{},operator));assert.equal(restoredOperator.status,200);assert.deepEqual(restoredOperator.data.user.branch_ids,[state.branches[0].id]);
+      const audits=(await json('/api/data?view=audit')).data;assert.ok(audits.total>=downloadedBackup.data.audit.length);assert.ok(audits.rows.some(a=>a.action==='backup.restore'));
+      globalThis.__registroTestEnv.DB=DB;globalThis.__registroTestEnv.BUCKET=BUCKET;
+    });
+  } finally {
+    await mf.dispose();
+    await rm(temp,{recursive:true,force:true});
+    delete globalThis.__registroTestEnv;delete globalThis.__registroTestIdentity;
+  }
+});
