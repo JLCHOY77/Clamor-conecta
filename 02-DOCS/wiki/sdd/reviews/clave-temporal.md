@@ -1,0 +1,26 @@
+# Revisión de contraseña temporal
+
+## Ronda 1
+Fuente54d599f19805e5491aa03b9d3f0d480ba7eec4df, incremento desde22dca86. Panel independiente de corrección, seguridad y pruebas. Cuatro entradas por lente: contrato humano, spec, fuente/diff congelados y comando de comprobación. Un verificador independiente por hallazgo consolidado.
+
+5 observaciones →4 únicas →3 confirmadas should-fix y1 UNPROVEN. Ningún blocker confirmado. Veredicto: APPROVE WITH NITS; se corrigen las dos carencias de pruebas antes de publicar.
+
+| Hallazgo / registro | Evidencia independiente | Resultado |
+| --- | --- | --- |
+| F1 / L41, AC4: sesión de login pendiente creada después de revocar sesiones | La aplicación consulta la marca después del proveedor. El paquete local permite esa secuencia, pero no acredita versión, orden ni garantías del servicio administrado de AWS. Prueba focalizada9/9; no reproducción real de esa concurrencia. | UNPROVEN; pregunta técnica registrada. No es defecto confirmado ni se presenta como garantía de todas las intercalaciones del proveedor. |
+| F2 / L42, AC3: longitud Unicode | Prueba en memoria: seis símbolos astrales suman12 unidades UTF-16 y pasan;65 suman130 y se rechazan. La validación actual cuenta unidades, no puntos de código. | CONFIRMED should-fix. Seguimiento aceptado, no se altera silenciosamente AC3. |
+| F3 / L43, AC6: página y navegación no cubiertas | La página actual llega a ready y Dashboard redirige correctamente; mutantes siemprepreparing y sin redirección sobreviven las pruebas permanentes. | CONFIRMED should-fix de cobertura. Corrección de pruebas en curso. |
+| F4 / L44, AC3: extremos12/128 sin éxito probado | Código acepta ambos; mutante de comparadores exclusivos los rechaza y la prueba UI sigue pasando. Casos de integración trazados usan valores interiores. El rerun del verificador se detuvo por EPERM de loopback; no se atribuye una suite completa a ese verificador. | CONFIRMED should-fix de cobertura. Corrección de pruebas en curso. |
+
+## Seguimientos aceptados
+- L41: verificar con evidencia específica del servicio administrado el orden entre verificación de credenciales, creación de sesión y revocación concurrentes. La revocación secuencial sí se comprobó con cuenta ficticia real. La ausencia de reproducción concurrente no prueba que el escenario sea imposible.
+- L42: definir y probar una política Unicode coherente con el proveedor y todos los formularios. AWS documenta maxPasswordLength entre8 y128; elevarlo a256 no es una solución admitida. La implementación entregada conserva el límite existente de128 unidades UTF-16; AC3 no queda demostrado para todos los caracteres Unicode. La clave inicial emitida usa ASCII y no alcanza esos límites. Esta limitación estrecha no impide el flujo solicitado y queda visible para seguimiento.
+
+Fuente de restricción del proveedor, consultada2026-12-23: https://docs.aws.amazon.com/amplify/latest/userguide/backend-auth-password.html#backend-auth-password-settings
+
+Presupuesto de mejora:250 líneas de pruebas y helper si hace falta, sin alterar código de producción, configuración ni migración. La segunda revisión se limita al incremento desde54d599f. La obligación real del propietario se activará solo después de desplegar y comprobar el flujo completo en preview con cuenta ficticia.
+
+## Corrección de pruebas de ronda 1
+Dos archivos de pruebas,117 líneas añadidas, dentro del presupuesto. Cuatro mutantes en copias aisladas fallan por la aserción esperada: estado permanentemente preparing, ausencia de redirección del Dashboard, exclusión del extremo12 y exclusión del extremo128. Los extremos se prueban en envío real del formulario y POST con PostgreSQL real.
+
+Fuente restaurada:152/152 con `npm test -- --test-concurrency=1`; tipos, build:amplify y diff--check aprobados. Dos ejecuciones paralelas tuvieron desconexiones durante limpieza PostgreSQL; la segunda señaló la prueba existente de login con sus13 subpruebas verdes. Se registra la limitación del entorno y no se atribuye éxito a esas ejecuciones. La ejecución serial de toda la suite terminó sin fallos. La aplicación y sus contratos no cambiaron en esta corrección.

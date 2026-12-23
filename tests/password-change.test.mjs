@@ -203,6 +203,17 @@ test('cambio obligatorio con PostgreSQL real y la frontera del proveedor', async
     assert.deepEqual(await status(), { required: true, ready: true });
   });
 
+  for (const length of [12,128]) await t.test(`POST acepta una contraseña ASCII de ${length} caracteres`, async () => {
+    await reset();
+    const newPassword = 'A'.repeat(length - 2) + '9!';
+    sdk.next = newPassword;
+    const result = await change({body:changeBody(temporary,newPassword)});
+    assert.equal(result.status, 200, await result.clone().text());
+    assert.deepEqual(await result.json(), { ok: true });
+    assert.equal(sdk.changeCount, 1);
+    assert.deepEqual(await status({session:'new-session-1'}), { required: false, ready: false });
+  });
+
   await t.test('fallos de proveedor y cookies inválidas mantienen la obligación sin filtrar detalles', async () => {
     await reset();
     const wrong = await change({ body: changeBody(temporary.trim()) });

@@ -26,3 +26,4 @@
 
 - [Contraseña temporal y cambio obligatorio](sdd/specs/clave-temporal.md)
 - [Plan de contraseña temporal](sdd/plans/clave-temporal.md)
+- [Revisión de contraseña temporal](sdd/reviews/clave-temporal.md)
