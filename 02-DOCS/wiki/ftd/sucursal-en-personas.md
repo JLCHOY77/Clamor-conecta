@@ -1,7 +1,7 @@
 ---
 author: Jose Luis Garcia Choy
 branch: migracion-amplify
-status: in-progress
+status: done
 ---
 # Mostrar la sucursal de la ficha en Personas
 
@@ -19,7 +19,7 @@ Fuera del alcance: redefinir sucursal principal, migraciones, modificar expedien
 - [x] Causa localizada: personSelect obtiene current_branch solo de visitas abiertas; Dashboard imprime ese campo o guion.
 - [x] Regresión roja que demuestra el dato ausente y la columna incorrecta.
 - [x] Corrección mínima, pruebas y compilación aprobadas.
-- [ ] Revisión independiente y publicación verificadas.
+- [x] Revisión independiente y publicación verificadas.
 
 ## Evidence
 Base33cdebcd1a87b93c279cede990ef4eb1526b58c6. Captura humana muestra Apolo/Fuera/guion; ficha Central confirmada en la tarea anterior. El cambio es de presentación de una relación ya existente, sin registrar un ingreso para rellenar la columna.
@@ -29,7 +29,7 @@ RED observado en `/private/tmp/clamor-branch-red.log`: intake_branches indefinid
 GREEN169/169,0 omitidas en `/private/tmp/clamor-branch-green.log`, Chrome y PostgreSQL temporal. Tipos y buildAmplify aprobados. Se comprobó nombre actualizado de una sucursal inactiva, ficha sin ingreso, varias fichas, ingreso y salida, ausencia de ficha, administrador, consulta y operador. Captura ficticia `/private/tmp/clamor-branch-capture/sucursal-ficha.png` inspeccionada: Central/Ficha visible junto a Fuera. Riesgo del delta1 (`risk --base HEAD` sobre los tres archivos funcionales); una revisión fresca requerida. No cambio de permisos ni persistencia.
 
 ## Next
-Revisar la candidata exacta y publicar en la vista previa autorizada.
+Recargar Chrome para consultar la columna Sucursal publicada.
 
 ## Revisión independiente
 Candidata74c4a8ef138dd995cfa28e777a1be08b0f5ce233. APPROVE,0 reportados →0 únicos, sin verificaciones de hallazgo pendientes. Revisor fresco branch_column_review:169/169 con Chrome/PostgreSQL, TSC sin emisión y diffcheck aprobados. Ledger sucursal-en-personas/T1, ronda1/3, lente correctness registrada sobre74c4a8e. Compilación Amplify aprobada por la raíz; no se atribuye comprobación de nube al revisor.
@@ -55,3 +55,10 @@ La compilación de Amplify y la verificación de la vista previa corresponden a 
 ```
 
 </details>
+
+## Publicación completada
+AmplifypreviewOhio, despliegue q22n7ebm5vSUCCEEDED. Fuente funcional74c4a8ef138dd995cfa28e777a1be08b0f5ce233; checkout2d30bc24b221ddc9f0126a206055a877078d060d (solo documentación posterior). GitHub/PR1 actualizados, sin merge ni producción. AWSFREE/ACTIVE después de publicar.
+
+Consulta remota de solo lectura con la misma proyección JSON de sucursales: una coincidencia de Apolo, intakeBranches=[Central], presencia actualinside/currentBranch=Central. La primera comprobación esperabaoutside del estado anterior y falló; la lectura acotada confirmó que el registro ya tiene un ingreso activo. No se creó ni modificó ese movimiento durante esta tarea. La columna publicada mostrará Central/Ingreso activo y, después de salir, Central/Ficha.
+
+Interfaz y cambios de estado probados en Chrome local aislado; construcción Linux de AWS y proyección PostgreSQL remota verificadas. No se accedió al navegador del propietario ni se usó su contraseña. Sin migraciones, permisos nuevos ni modificaciones de expedientes.
