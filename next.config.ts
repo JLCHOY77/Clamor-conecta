@@ -2,6 +2,7 @@ import type {NextConfig} from 'next';
 const config:NextConfig={
  poweredByHeader:false,
  serverExternalPackages:['pg','sharp','@aws-amplifygen3/db-js'],
+ outputFileTracingIncludes:{'/api/**':['./public/fonts/*.ttf','./public/fonts/OFL.txt','./public/clamor-en-el-barrio-panama.png']},
  env:{
   NEXT_PUBLIC_AMPLIFY_BACKEND_URL:process.env.AMPLIFY_BACKEND_URL||'',
   NEXT_PUBLIC_AMPLIFY_BACKEND_PUBLISHABLE_KEY:process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY||'',

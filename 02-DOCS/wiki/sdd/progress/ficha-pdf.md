@@ -1,0 +1,23 @@
+# Progreso de ficha PDF
+Base714513f. Promoción desde FTD a ASDD por dos formatos y límite de exportación de datos privados. Petición y modo automático vigentes; spec/plan preparados antes del código.
+## Decision queue
+- [review-after] Q1 — can_export y permiso de lectura confidencial se aplican acumulativamente; supuesto consistente con controles existentes.
+- [review-after] Q2 — A4 con datos guardados, cinco líneas y firma existente si la hay; no réplica exacta ni contrato inventado.
+## Estado
+Contrato fijado. Servidor e interfaz con propiedad separada; raíz gestiona fuente local y verificación visual. Pendiente implementación y evidencia.
+
+## Preparación T1
+- spec gate: PASS. Q1/Q2 siguen como supuestos review-after en modo automático.
+- Selected skills: implement, parallel, pdf. Compact rules: RED antes de código, contrato fijado antes de repartir archivos, integración conjunta, permisos de servidor, inspección visual de todas las páginas ficticias. Resolución: utilizadas; pruebas usan herramientas existentes del proyecto.
+- @pdf-lib/fontkit1.1.1 instalado con versión exacta. Fuentes Noto Sans Regular/Bold y licencia OFL incluidas, origen fijado a ffebf8c1ee449e544955a7e813c54f9b73848eac.
+- Amplify debe incluir fuentes y logo en el servidor; configurado trazado explícito, pendiente confirmar en build.
+- Auditoría npm actual y base714513f: ambas18 alertas (7 moderadas,10 altas,1 crítica). Ninguna alerta añadida por esta dependencia. No se cambiaron las versiones preexistentes; este control no equivale a una auditoría limpia.
+- PDF visual: PyMuPDF1.26.5 disponible en python3 del sistema; el runtime Python alternativo no lo incluye. No fue necesario instalar herramientas adicionales.
+
+## Implementación y controles T1
+- RED servidor: rechazo de exportación sin permiso y contenido/formato ausentes; módulo stub existente. GREEN:6 pruebas nuevas de exportación y6 de fichas existentes. RED interfaz:2 aserciones por botones/explicación ausentes; GREEN6 pruebas de componente y50 de integración.
+- Suite conjunta178/178, sin omitidas; typecheck, build:amplify y diff-check correctos. Comando reproducible en la verificación. El paquete compute de Amplify contiene las dos fuentes, su licencia y el logo.
+- Inspección visual: PDF ficticio7páginas y variante extensa8páginas; extracción conserva inicio/fin del texto largo, caracteres españoles, foto y firma. Cinco espacios manuales en ambos. Se corrigió antes de revisión la separación de motivo corto y línea de firma.
+- Impresión: Chrome abre la ventana de la sucursal elegida, solicita print una vez y permite reintento; controles ocultos en papel. PDF producido por Chrome8páginas inspeccionado sin cortes. No se envió ningún trabajo a una impresora física.
+- Privacidad: muestra PDF sin permiso confidencial6páginas extraída independientemente, sin valores, motivos ni notas históricas privadas; cinco espacios manuales conservados. HTML y PDF usan el mismo modelo autorizado. Respuestas401/403/404/400/422 cubiertas con datos ficticios.
+- Riesgo calculado1. Se conserva el panel de3lentes previsto por el plan por tratarse de exportación privada. Pendiente revisión y publicación.

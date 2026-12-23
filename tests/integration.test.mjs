@@ -183,6 +183,95 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
           await DB.prepare('DELETE FROM people WHERE id=?').bind(id).run();
         }
       });
+      await t.test('ficha: descarga PDF, imprime en ventana limpia y respeta sucursal y permisos',async()=>{
+        const [a,b,empty]=state.branches;
+        const personal={first_name:'Lucía',last_name:'Ficha',cedula:'FICHA-PDF-UI'};
+        const payload=registration(a.id,personal);payload.general.registration_number='PDF-SUCURSAL-A';
+        const created=await action('person.save',payload);assert.equal(created.status,200);const id=created.data.id;
+        const alternate=registration(b.id,{...personal,id});alternate.general.registration_number='PDF-SUCURSAL-B';
+        assert.equal((await action('person.save',alternate)).status,200);
+        const actor={userId:'test-account-print-viewer@example.test',email:'print-viewer@example.test',displayName:'Consulta impresión',emailVerified:true};
+        const grant={email:actor.email,username:'Consulta_Impresion',name:actor.displayName,role:'viewer',active:1,can_export:0,branch_ids:[a.id],confidential_branch_ids:[]};
+        const granted=await action('user.save',grant);assert.equal(granted.status,200);
+        const dialog=page.getByRole('dialog'),pdf=dialog.getByRole('button',{name:'Descargar ficha PDF',exact:true}),print=dialog.getByRole('button',{name:'Imprimir ficha',exact:true});
+        const enter=async()=>{
+          await open();await page.getByRole('button',{name:'Personas',exact:true}).click();
+          await page.getByLabel('Buscar registros').fill(personal.cedula);
+          await page.getByRole('button',{name:'Ver expediente de Lucía Ficha',exact:true}).click();
+          await dialog.getByRole('button',{name:'Ficha de ingreso',exact:true}).click();
+        };
+        const choose=async branch=>{
+          const response=page.waitForResponse(r=>r.url().includes('/api/intake?')&&new URL(r.url()).searchParams.get('branch_id')===branch);
+          await dialog.getByLabel('Sucursal de la ficha').selectOption(branch);await response;
+          await dialog.locator('#general-registration_number').waitFor({state:'attached'});
+        };
+        try{
+          for(const format of ['pdf','print']){
+            const unauthenticated=await request('/api/intake/export?'+new URLSearchParams({person_id:id,branch_id:a.id,format}),{},null);
+            assert.equal(unauthenticated.status,401);
+            const body=await unauthenticated.text();
+            assert.ok(!body.includes(personal.cedula));assert.ok(!body.includes(payload.general.registration_number));
+          }
+          await enter();assert.equal(await pdf.isDisabled(),true);assert.equal(await print.isDisabled(),true);
+          await choose(a.id);assert.equal(await pdf.isEnabled(),true);assert.equal(await print.isEnabled(),true);
+          await pdf.scrollIntoViewIfNeeded();await page.screenshot({path:'/private/tmp/clamor-ficha-buttons.png',animations:'disabled'});
+          const downloadEvent=page.waitForEvent('download');await pdf.click();const download=await downloadEvent;
+          assert.equal(download.suggestedFilename(),'ficha-de-ingreso.pdf');
+          const bytes=await readFile(await download.path());assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
+          assert.ok((await PDFDocument.load(bytes)).getPageCount()>1);
+          let release,finish;const held=new Promise(resolve=>{release=resolve;}),delivered=new Promise(resolve=>{finish=resolve;});
+          await page.route('**/api/intake?*',async route=>{
+            if(new URL(route.request().url()).searchParams.get('branch_id')!==b.id)return route.continue();
+            await held;try{await route.continue();}catch{}finally{finish();}
+          },{times:1});
+          const pending=page.waitForRequest(r=>r.url().includes('/api/intake?')&&new URL(r.url()).searchParams.get('branch_id')===b.id);
+          await dialog.getByLabel('Sucursal de la ficha').selectOption(b.id);await pending;
+          assert.equal(await pdf.isDisabled(),true);assert.equal(await print.isDisabled(),true);
+          await choose(empty.id);release();await delivered;
+          await dialog.getByText('Esta sucursal aún no tiene una ficha guardada.',{exact:true}).waitFor();
+          assert.equal(await pdf.isDisabled(),true);assert.equal(await print.isDisabled(),true);
+          await choose(b.id);
+          await page.context().addInitScript(()=>{window.print=()=>{window.__intakePrintCalls=(window.__intakePrintCalls||0)+1;};});
+          const popupEvent=page.context().waitForEvent('page');await print.click();const popup=await popupEvent;
+          try{
+            await popup.waitForFunction(()=>window.__intakePrintCalls===1);
+            assert.equal(new URL(popup.url()).searchParams.get('branch_id'),b.id);
+            assert.equal(await popup.evaluate(()=>window.opener),null);
+            const body=await popup.locator('body').innerText();assert.ok(body.includes('PDF-SUCURSAL-B'));assert.ok(!body.includes('PDF-SUCURSAL-A'));
+            await popup.screenshot({path:'/private/tmp/clamor-ficha-print.png',fullPage:true,animations:'disabled'});
+            await popup.getByRole('button',{name:/Imprimir/}).click();
+            await popup.waitForFunction(()=>window.__intakePrintCalls===2);
+            await popup.emulateMedia({media:'print'});assert.equal(await popup.getByRole('button',{name:/Imprimir/}).isVisible(),false);
+          }finally{await popup.close();}
+          let releasePdf,finishPdf,staleDownload=false;
+          const pdfHeld=new Promise(resolve=>{releasePdf=resolve;}),pdfDelivered=new Promise(resolve=>{finishPdf=resolve;});
+          const onStaleDownload=()=>{staleDownload=true;};page.on('download',onStaleDownload);
+          await page.route('**/api/intake/export?*',async route=>{
+            await pdfHeld;try{await route.continue();}catch{}finally{finishPdf();}
+          },{times:1});
+          try{
+            const pendingPdf=page.waitForRequest(r=>r.url().includes('/api/intake/export?'));
+            await pdf.click();await pendingPdf;await choose(a.id);releasePdf();await pdfDelivered;
+            await page.waitForLoadState('networkidle');assert.equal(staleDownload,false,'Cambiar la sucursal cancela la descarga pendiente de la anterior');
+          }finally{releasePdf();page.off('download',onStaleDownload);}
+          browserIdentity=actor;await enter();
+          await dialog.locator('#general-registration_number').waitFor({state:'attached'});
+          assert.equal(await pdf.isDisabled(),true);assert.equal(await print.isDisabled(),true);
+          await dialog.getByText('Solicita al administrador permiso para descargar o imprimir esta ficha.',{exact:true}).waitFor();
+          assert.equal((await action('user.save',{...grant,id:granted.data.id,can_export:1})).status,200);
+          await enter();await dialog.locator('#general-registration_number').waitFor({state:'attached'});
+          assert.equal(await pdf.isEnabled(),true);
+          assert.equal((await action('user.save',{...grant,id:granted.data.id,can_export:0})).status,200);
+          const denied=page.waitForResponse(r=>r.url().includes('/api/intake/export?'));
+          await pdf.click();assert.equal((await denied).status(),403);
+          await dialog.getByRole('alert').waitFor();assert.match(await dialog.getByRole('alert').innerText(),/permiso|exportar/i);
+        }finally{
+          browserIdentity=owner;
+          await DB.prepare('DELETE FROM intake_confidential WHERE intake_id IN (SELECT id FROM intakes WHERE person_id=?)').bind(id).run();
+          await DB.prepare('DELETE FROM intakes WHERE person_id=?').bind(id).run();
+          await DB.prepare('DELETE FROM people WHERE id=?').bind(id).run();
+        }
+      });
       const ink=Buffer.alloc(24*24*4);
       for(let n=2;n<20;n++){
         ink[(n*24+3)*4+3]=255;

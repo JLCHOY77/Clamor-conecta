@@ -33,3 +33,7 @@
 
 - [Ficha de ejemplo completada](ftd/completar-ejemplo.md)
 - [Sucursal de la ficha en Personas](ftd/sucursal-en-personas.md)
+- [Ficha PDF e impresión](sdd/specs/ficha-pdf.md)
+- [Plan de ficha PDF](sdd/plans/ficha-pdf.md)
+- [Progreso de ficha PDF](sdd/progress/ficha-pdf.md)
+- [Verificación de ficha PDF](sdd/verifications/ficha-pdf-2026-12-23.md)

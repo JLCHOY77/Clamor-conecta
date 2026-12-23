@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type FormEvent, type PointerEvent, type ReactNode, type SetStateAction } from 'react';
-import { ChevronLeft, FileText, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { ChevronLeft, Download, FileText, Plus, Printer, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { confidentialFields, intakeGroups, MAX_FAMILY_CONTACTS, familyRoles, familyFields, contactIndex, exceptionKinds,
   type ConfidentialIntake, type FamilyContact, type GeneralIntake, type IntakeException, type IntakeField, type IntakeResponse } from '../../lib/intake-fields';
 
@@ -211,13 +211,22 @@ export function IntakeDocument({general,confidential,canEditGeneral,canReadConfi
   </>;
 }
 
-type IntakeFormProps = {person:{id:string;first_name:string;last_name:string;cedula:string};branches:{id:string;name:string}[];initialBranchId?:string|null;onBack:()=>void};
-export default function IntakeForm({person,branches,initialBranchId,onBack}:IntakeFormProps) {
+type IntakeFormProps = {person:{id:string;first_name:string;last_name:string;cedula:string};branches:{id:string;name:string}[];initialBranchId?:string|null;canExport?:boolean;onBack:()=>void};
+export default function IntakeForm({person,branches,initialBranchId,canExport=false,onBack}:IntakeFormProps) {
   const [branchId,setBranchId]=useState(()=>branches.some(branch=>branch.id===initialBranchId)?initialBranchId!:branches.length===1?branches[0].id:'');
-  const [loaded,setLoaded]=useState<{branchId:string;data:IntakeResponse}|null>(null);
+  const [loaded,setLoaded]=useState<{personId:string;branchId:string;data:IntakeResponse}|null>(null);
   const [loading,setLoading]=useState(false),[error,setError]=useState('');
+  const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState('');
+  const downloadController=useRef<AbortController|null>(null);
+  const selected=useRef({personId:person.id,branchId,canExport});
+  selected.current={personId:person.id,branchId,canExport};
   const [reload,setReload]=useState(0);
-  const record=loaded?.branchId===branchId?loaded.data:null;
+  const record=loaded?.personId===person.id&&loaded.branchId===branchId?loaded.data:null;
+  const canOutput=canExport&&!!record?.id&&!loading&&!exporting&&branches.some(branch=>branch.id===branchId);
+  useEffect(()=>{
+    setExporting(false);setExportError('');
+    return()=>{downloadController.current?.abort();downloadController.current=null;};
+  },[person.id,branchId,canExport]);
   useEffect(()=>{
     const controller=new AbortController();
     setLoaded(null);setError('');
@@ -225,16 +234,48 @@ export default function IntakeForm({person,branches,initialBranchId,onBack}:Inta
     setLoading(true);
     void fetch(`/api/intake?${new URLSearchParams({person_id:person.id,branch_id:branchId})}`,{cache:'no-store',signal:controller.signal})
       .then(async response=>{const data=await response.json() as IntakeResponse & {error?:string};if(!response.ok)throw new Error(data.error||'No se pudo cargar la ficha.');return data as IntakeResponse;})
-      .then(data=>{if(!controller.signal.aborted)setLoaded({branchId,data});})
+      .then(data=>{if(!controller.signal.aborted)setLoaded({personId:person.id,branchId,data});})
       .catch(cause=>{if(!controller.signal.aborted)setError(cause instanceof Error?cause.message:'No se pudo cargar la ficha.');})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return()=>controller.abort();
   },[person.id,branchId,reload,branches.map(branch=>branch.id).join(',')]);
+  const outputUrl=(format:'pdf'|'print')=>`/api/intake/export?${new URLSearchParams({person_id:person.id,branch_id:branchId,format})}`;
+  async function downloadPdf(){
+    if(!canOutput)return;
+    const controller=new AbortController(),target=selected.current;
+    const current=()=>!controller.signal.aborted&&downloadController.current===controller&&selected.current.personId===target.personId&&selected.current.branchId===target.branchId&&selected.current.canExport;
+    downloadController.current=controller;setExporting(true);setExportError('');
+    try{
+      const response=await fetch(outputUrl('pdf'),{cache:'no-store',signal:controller.signal});
+      if(!response.ok){const data=await response.json().catch(()=>({})) as {error?:string};throw new Error(data.error||'No se pudo descargar la ficha.');}
+      const blob=await response.blob();
+      if(!current())return;
+      const url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download='ficha-de-ingreso.pdf';document.body.appendChild(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(cause){if(current())setExportError(cause instanceof Error?cause.message:'No se pudo descargar la ficha.');}
+    finally{if(downloadController.current===controller){downloadController.current=null;setExporting(false);}}
+  }
+  function printIntake(){
+    if(!canOutput)return;
+    setExportError('');
+    const page=window.open('','_blank');
+    if(!page){setExportError('Permite las ventanas emergentes para abrir la ficha de impresión.');return;}
+    page.opener=null;page.location.replace(outputUrl('print'));
+  }
   return <section style={{padding:'0 24px 24px'}} aria-labelledby="intake-title">
     <div className="panel-heading"><div><h3 id="intake-title"><FileText size={18}/> Ficha de ingreso</h3><p>{person.first_name} {person.last_name} · Cédula {person.cedula}</p></div><button type="button" className="btn ghost small" onClick={onBack}><ChevronLeft size={16}/>Volver al historial</button></div>
     <label className="field" htmlFor="intake-branch"><span>Sucursal de la ficha</span><select id="intake-branch" value={branchId} onChange={e=>setBranchId(e.target.value)}><option value="">Selecciona una sucursal</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
     {!branches.length&&<p className="text-muted">No tienes sucursales asignadas para consultar esta ficha.</p>}
-    {branchId&&<div className="button-row" style={{margin:'12px 0'}}><button type="button" className="btn ghost small" disabled={loading} onClick={()=>setReload(value=>value+1)}><RefreshCw size={15}/>Actualizar ficha</button></div>}
+    <div className="button-row" style={{margin:'12px 0'}}>
+      {branchId&&<button type="button" className="btn ghost small" disabled={loading||exporting} onClick={()=>setReload(value=>value+1)}><RefreshCw size={15}/>Actualizar ficha</button>}
+      <button type="button" className="btn secondary small" disabled={!canOutput} onClick={()=>void downloadPdf()}><Download size={15}/>Descargar ficha PDF</button>
+      <button type="button" className="btn secondary small" disabled={!canOutput} onClick={printIntake}><Printer size={15}/>Imprimir ficha</button>
+    </div>
+    {!canExport&&<p className="permission-note">Solicita al administrador permiso para descargar o imprimir esta ficha.</p>}
+    {record&&!record.id&&!loading&&<p className="text-muted">Esta sucursal aún no tiene una ficha guardada.</p>}
+    {exporting&&<p role="status">Preparando ficha PDF…</p>}
+    {exportError&&<div className="alert error" role="alert">{exportError}</div>}
     {loading&&<p role="status">Cargando ficha…</p>}
     {error&&<div className="alert error" role="alert">{error}</div>}
     {record&&!loading&&<IntakeDocument general={record.general} confidential={record.confidential} canEditGeneral={false} canReadConfidential={record.can_read_confidential} canEditConfidential={false} busy={false} onGeneralChange={()=>{}} onConfidentialChange={()=>{}}/>}

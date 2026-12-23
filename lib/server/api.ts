@@ -3,6 +3,7 @@ import {handlePasswordChange} from './password-change';
 import {handleRestoreUpload} from './restore-upload';
 import {readJson} from './request-json';
 import {getIntake} from './intakes';
+import {exportIntake} from './intake-export';
 import {registerMultipart} from './registration';
 import {withAuthRequest,mayInitialize} from './auth';
 import { identity, user, all, first, config, scope, json, errorResponse, checkOrigin, fail, admin, type Row } from './core';
@@ -48,6 +49,7 @@ async function handleRequest(req: Request): Promise<Response> {
         if(path.startsWith('/api/restore-upload/')&&req.method==='POST')return await handleRestoreUpload(req,u,path.slice('/api/restore-upload/'.length));
         if(path==='/api/registration'&&req.method==='POST')return json(await registerMultipart(req,u));
         if(path==='/api/intake'&&req.method==='GET')return json(await getIntake(u,url.searchParams));
+        if(path==='/api/intake/export'&&req.method==='GET')return await exportIntake(req,u);
         if (path === '/api/data' && req.method === 'GET')
             return json(await data(u, url.searchParams));
         if (path === '/api/dashboard' && req.method === 'GET')
