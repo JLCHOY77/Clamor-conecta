@@ -1,0 +1,26 @@
+{
+  "name": "clamor-conecta",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build:amplify",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Clamor Conecta",
+      "emailAndPassword": {
+        "enabled": true,
+        "disableSignUp": true,
+        "requireEmailVerification": true,
+        "minPasswordLength": 12
+      },
+      "session": {
+        "expiresIn": 28800
+      }
+    }
+  }
+}

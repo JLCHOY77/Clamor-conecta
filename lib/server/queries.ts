@@ -63,7 +63,7 @@ export async function data(u: AppUser, q: URLSearchParams, unpaged = false) {
     let sql = '', args: any[] = [];
     if (view === 'people') {
         const f = await filter(u, q, false);
-        const presence=u.role==='viewer'?scope(u):null;const select=presence?personSelect.replace(' LEFT JOIN branches b',' AND '+presence.sql+' LEFT JOIN branches b'):personSelect;sql = select + ' WHERE ' + f.where + ' ORDER BY ' + (q.get('sort') === 'created' ? 'p.created_at DESC,p.id' : 'p.last_name COLLATE NOCASE,p.first_name COLLATE NOCASE,p.id');
+        const presence=u.role==='viewer'?scope(u):null;const select=presence?personSelect.replace(' LEFT JOIN branches b',' AND '+presence.sql+' LEFT JOIN branches b'):personSelect;sql = select + ' WHERE ' + f.where + ' ORDER BY ' + (q.get('sort') === 'created' ? 'p.created_at DESC,p.id' : 'lower(p.last_name),lower(p.first_name),p.id');
         args = [...(presence?.args||[]),...f.args];
     }
     else if (view === 'visits' || view === 'present') {
@@ -86,15 +86,15 @@ export async function data(u: AppUser, q: URLSearchParams, unpaged = false) {
     }
     else
         fail(400, 'Vista inválida.');
-    const total = (await first('SELECT COUNT(*) AS n FROM (' + sql + ')', args))!.n;
+    const total = (await first('SELECT COUNT(*) AS n FROM (' + sql + ') AS counted', args))!.n;
     let rows = await all(sql + (unpaged ? '' : ' LIMIT ? OFFSET ?'), unpaged ? args : [...args, size, (page - 1) * size]);
     if (view === 'people') {
         const c = await config();
         rows = rows.map(p => ({ ...p, age: age(p, c.timezone) }));
     }
     if (view === 'users') {
-        const links = await all('SELECT user_id,branch_id FROM user_branches');
-        rows = rows.map(p => ({ ...p, branch_ids: links.filter(b => b.user_id === p.id).map(b => b.branch_id) }));
+        const links = await all('SELECT user_id,branch_id,can_view_confidential FROM user_branches');
+        rows = rows.map(p => ({ ...p, branch_ids: links.filter(b => b.user_id === p.id).map(b => b.branch_id), confidential_branch_ids:links.filter(b=>b.user_id===p.id&&b.can_view_confidential===1).map(b=>b.branch_id) }));
     }
     return { rows, total, page, pageSize: size };
 }

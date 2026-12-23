@@ -1,3 +1,5 @@
+import { ensureAuthAccount } from './auth-admin';
+import { saveIntake } from './intakes';
 import { all, first, stmt, db, fail, admin, writer, branchAccess, auditStmt, text, flag, norm, cedNorm, now, uid, iso, validDate, dateInZone, config, age, type AppUser, type Row } from './core';
 async function record(table: string, id: any) { const r = await first(`SELECT * FROM ${table} WHERE id=?`, [text(id, 'Identificador', true, 100)]); if (!r)
     fail(404, 'Registro no encontrado.'); return r!; }
@@ -5,9 +7,10 @@ export async function setup(i: {
     userId: string;
     email: string;
     displayName: string;
-}, p: Row) { const t = now(), id = uid(); const u = { id, name: text(p.name || i.displayName, 'Nombre', true, 100), role: 'admin', branch_ids: [] } as AppUser; const statements = [stmt("INSERT INTO settings(id,timezone) VALUES('main','America/Panama')"), stmt('INSERT INTO users(id,email,name,role,active,can_export,identity_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', [id, i.email.toLowerCase().trim(), u.name, 'admin', 1, 1, i.userId, t, t])]; for (const name of ['Central', 'San Miguelito', 'Chorrera', 'Chiriquí'])
+}, p: Row) { const t = now(), id = uid(); const u = { id, name: text(p.name || i.displayName, 'Nombre', true, 100), role: 'admin', branch_ids: [], confidential_branch_ids: [] } as AppUser; const statements = [stmt("INSERT INTO settings(id,timezone) VALUES('main','America/Panama')"), stmt('INSERT INTO users(id,email,name,role,active,can_export,identity_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', [id, i.email.toLowerCase().trim(), u.name, 'admin', 1, 1, i.userId, t, t])]; for (const name of ['Central', 'San Miguelito', 'Chorrera', 'Chiriquí'])
     statements.push(stmt('INSERT INTO branches(id,name,normalized_name,created_at,updated_at) VALUES(?,?,?,?,?)', [uid(), name, norm(name), t, t])); statements.push(auditStmt(u, 'setup', 'system', 'main', null, { initialized: true })); await db().batch(statements); return { ok: true, id }; }
 export async function action(u: AppUser, action: string, p: Row) {
+    if(action==='intake.save')return saveIntake(u,p);
     const t = now();
     if (action === 'person.save') {
         writer(u);
@@ -124,10 +127,13 @@ export async function action(u: AppUser, action: string, p: Row) {
         const branch_ids = [...new Set<string>(p.branch_ids)];
         for (const b of branch_ids)
             await record('branches', b);
-        const statements = [stmt(old ? 'UPDATE users SET email=?,name=?,role=?,active=?,can_export=?,identity_id=?,updated_at=? WHERE id=?' : 'INSERT INTO users(email,name,role,active,can_export,identity_id,updated_at,id,created_at) VALUES(?,?,?,?,?,?,?,?,?)', [email, name, role, active, can_export, old && old.email === email ? old.identity_id : null, t, id, ...(old ? [] : [t])]), stmt('DELETE FROM user_branches WHERE user_id=?', [id])];
+        const confidential_branch_ids=p.confidential_branch_ids??[];
+        if(!Array.isArray(confidential_branch_ids)||confidential_branch_ids.some((b:unknown)=>typeof b!=='string'||!branch_ids.includes(b)))fail(400,'El permiso confidencial requiere una sucursal asignada.');
+        const identity_id=old&&old.email===email&&old.identity_id?old.identity_id:await ensureAuthAccount(name,email);
+        const statements = [stmt(old ? 'UPDATE users SET email=?,name=?,role=?,active=?,can_export=?,identity_id=?,updated_at=? WHERE id=?' : 'INSERT INTO users(email,name,role,active,can_export,identity_id,updated_at,id,created_at) VALUES(?,?,?,?,?,?,?,?,?)', [email, name, role, active, can_export, identity_id, t, id, ...(old ? [] : [t])]), stmt('DELETE FROM user_branches WHERE user_id=?', [id])];
         for (const b of branch_ids)
-            statements.push(stmt('INSERT INTO user_branches(id,user_id,branch_id) VALUES(?,?,?)', [uid(), id, b]));
-        statements.push(auditStmt(u, old ? 'user.update' : 'user.create', 'users', id, old, { id, email, name, role, active, can_export, branch_ids }));
+            statements.push(stmt('INSERT INTO user_branches(id,user_id,branch_id,can_view_confidential) VALUES(?,?,?,?)', [uid(), id, b, confidential_branch_ids.includes(b)?1:0]));
+        statements.push(auditStmt(u, old ? 'user.update' : 'user.create', 'users', id, old, { id, email, name, role, active, can_export, branch_ids, confidential_branch_ids }));
         await db().batch(statements);
         return { ok: true, id };
     }

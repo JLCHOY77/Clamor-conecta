@@ -1,0 +1,16 @@
+version: 1
+project:
+  root: .
+  stacks: [typescript, react, nextjs, amplify-gen3, postgresql, better-auth]
+  package_managers: [npm]
+sdd:
+  artifact_store: 02-DOCS/wiki/sdd
+  execution_mode: automatic
+  review_budget: {line_budget: 1600, file_budget: 20}
+testing:
+  strict_tdd: false
+  runners: [node-test]
+  commands:
+    verify: ["npm test", "npm run typecheck", "npm run build"]
+models:
+  enabled: false

@@ -1,0 +1,28 @@
+# Archivos privados o locales: nunca incluir en el despliegue de fuente.
+.git/
+.local-tools/
+.aws/
+.codex/
+.agents/
+.ecc/
+.rsc/
+.rsc.json
+.env*
+.dev.vars*
+*.pem
+*.key
+# Documentación y entregas conservadas localmente, fuera del runtime.
+ENTREGA/
+02-DOCS/
+01-TOOLS/
+outputs/
+work/
+.openai/
+# Dependencias y resultados se reconstruyen en Amplify para Linux.
+node_modules/
+.next/
+.amplify/
+dist/
+.wrangler/
+.sites-runtime/
+.DS_Store

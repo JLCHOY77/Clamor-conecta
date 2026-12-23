@@ -1,27 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { createHash, randomBytes } from 'node:crypto';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { Miniflare } from 'miniflare';
+import sharp from 'sharp';
+import {uploadRestore} from '../lib/restore-upload.ts';
+import { startTestPostgres } from './helpers/postgres.mjs';
 import ExcelJS from 'exceljs';
 import { PDFDocument } from 'pdf-lib';
 import { verifyBackup } from '../scripts/backup-verify.mjs';
 
-// Only the platform identity/context is injected. All business handlers, D1 SQL,
-// R2 objects, exports and audit operations are the application implementation.
+// Only verified identity and external account provisioning are injected. All
+// business handlers, PostgreSQL migrations/SQL, photos, reports and audits are real.
 const root = resolve(import.meta.dirname, '..');
-const owner = { userId:'test-owner',email:'owner@example.test',displayName:'Administradora de pruebas',fullName:'Administradora de pruebas' };
-const operator = { userId:'test-operator',email:'operator@example.test',displayName:'Operadora',fullName:'Operadora' };
-const viewer = { userId:'test-viewer',email:'viewer@example.test',displayName:'Consulta',fullName:'Consulta' };
+const owner = { userId:'test-owner',email:'owner@example.test',displayName:'Administradora de pruebas',fullName:'Administradora de pruebas',emailVerified:true };
+const operator = { userId:'test-operator',email:'operator@example.test',displayName:'Operadora',fullName:'Operadora',emailVerified:true };
+const viewer = { userId:'test-viewer',email:'viewer@example.test',displayName:'Consulta',fullName:'Consulta',emailVerified:true };
 const base = 'https://registro.test';
 
-await test('Integración con D1 y R2 reales en un entorno temporal', async t => {
-  const temp = await mkdtemp(join(tmpdir(), 'registro-integration-'));
-  const mf = new Miniflare({modules:true,script:'export default {fetch(){return new Response("test");}}',compatibilityDate:'2026-05-15',cf:false,compatibilityFlags:['nodejs_compat'],d1Databases:['DB','RESTORE_DB'],r2Buckets:['BUCKET','RESTORE_BUCKET']});
+await test('Integración con PostgreSQL real en un entorno temporal', async t => {
+  const originalDatabaseUrl = process.env.CLAMOR_DATABASE_URL;
+  const originalOwner = process.env.CLAMOR_OWNER_EMAIL;
+  const postgres = await startTestPostgres();
+  process.env.CLAMOR_OWNER_EMAIL = owner.email;
+  let restorePostgres;
+  let DB, closeDatabase;
   let handle;
   let state;
   let person;
@@ -31,26 +36,18 @@ await test('Integración con D1 y R2 reales en un entorno temporal', async t => 
   let operatorId;
   let viewerId;
   try {
-    const DB = await mf.getD1Database('DB');
-    const BUCKET = await mf.getR2Bucket('BUCKET');
-    globalThis.__registroTestEnv = {DB,BUCKET};
     globalThis.__registroTestIdentity = owner;
-    const sqlFiles = (await readdir(join(root,'drizzle'))).filter(f=>f.endsWith('.sql')).sort();
-    assert.ok(sqlFiles.length, 'Debe existir al menos una migración real');
-    for (const file of sqlFiles) {
-      const sql = await readFile(join(root,'drizzle',file),'utf8');
-      for (const statement of sql.split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean)) await DB.prepare(statement).run();
-    }
-    const built = await build({stdin:{contents:'export { handle } from "./lib/server/api.ts";',resolveDir:root,sourcefile:'test-entry.ts'},bundle:true,write:false,format:'esm',platform:'node',target:'node22',packages:'external',plugins:[{name:'test-platform-context',setup(b){
-      b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'platform-env',namespace:'registro-test'}));
-      b.onLoad({filter:/.*/,namespace:'registro-test'},()=>({contents:'export const env = globalThis.__registroTestEnv;',loader:'js'}));
-      b.onLoad({filter:/[\\/]app[\\/]chatgpt-auth\.ts$/},()=>({contents:'export async function getChatGPTUser(){return globalThis.__registroTestIdentity ?? null;}',loader:'js'}));
+    const built = await build({stdin:{contents:'export { handle } from "./lib/server/api.ts"; export {database,closeDatabase} from "./db/postgres.ts";',resolveDir:root,sourcefile:'test-entry.ts'},bundle:true,write:false,format:'esm',platform:'node',target:'node22',packages:'external',plugins:[{name:'test-external-auth',setup(b){
+      b.onLoad({filter:/[\\/]lib[\\/]server[\\/]auth\.ts$/},async args=>({contents:(await readFile(args.path,'utf8')).replace('export async function getVerifiedIdentity(', 'async function actualGetVerifiedIdentity(')+'\nexport async function getVerifiedIdentity(){return globalThis.__registroTestIdentity ?? null;}',loader:'ts'}));
+      b.onLoad({filter:/[\\/]lib[\\/]server[\\/]auth-admin\.ts$/},()=>({contents:'export async function ensureAuthAccount(name,email){const ids={"operator@example.test":"test-operator","viewer@example.test":"test-viewer","scoped@example.test":"test-scoped-viewer"};return ids[email] ?? "test-account-"+email;}',loader:'js'}));
     }}]});
     // Keep generated module under this project so external npm imports resolve.
     const moduleFile = join(root,'tests',`.integration-${process.pid}.mjs`);
     await writeFile(moduleFile,built.outputFiles[0].text);
     t.after(async()=>{await rm(moduleFile,{force:true});});
-    ({handle} = await import(pathToFileURL(moduleFile).href));
+    const app = await import(pathToFileURL(moduleFile).href);
+    ({handle,closeDatabase} = app);
+    DB = app.database();
     async function request(path,options={},identity=owner){
       globalThis.__registroTestIdentity = identity;
       const response = await handle(new Request(base+path,{...options,headers:{origin:base,...options.headers}}));
@@ -123,7 +120,7 @@ await test('Integración con D1 y R2 reales en un entorno temporal', async t => 
       const audit=(await json('/api/data?view=audit')).data.rows;assert.ok(audit.some(a=>a.reason==='Anulación de prueba'));
     });
     await t.test('AC5: roles, sucursales y permisos aplicados en servidor',async()=>{
-      let r=await action('user.save',{email:operator.email,name:'Operadora',role:'operator',active:1,can_export:0,branch_ids:[state.branches[0].id]});assert.equal(r.status,200,JSON.stringify(r));operatorId=r.data.id;
+      let r=await action('user.save',{email:operator.email,name:'Operadora',role:'operator',active:1,can_export:0,branch_ids:[state.branches[0].id],confidential_branch_ids:[state.branches[0].id]});assert.equal(r.status,200,JSON.stringify(r));operatorId=r.data.id;
       r=await action('user.save',{email:viewer.email,name:'Consulta',role:'viewer',active:1,can_export:0,branch_ids:[state.branches[0].id]});assert.equal(r.status,200);viewerId=r.data.id;
       assert.equal((await action('person.save',{first_name:'No',last_name:'Debe',cedula:'NO',declared_age:20,occupation:'Prueba'},viewer)).status,403);
       assert.equal((await action('branch.save',{name:'No permitida'},operator)).status,403);
@@ -187,7 +184,7 @@ await test('Integración con D1 y R2 reales en un entorno temporal', async t => 
       assert.equal((await action('branch.save',{id:b.data.id,name:'Sucursal renombrada',active:1})).status,200);
       const row=(await json('/api/data?view=visits&person='+p)).data.rows.find(x=>x.id===v);assert.equal(row.branch_name,'Sucursal renombrada');
     });
-    const scopedViewer={userId:'test-scoped-viewer',email:'scoped@example.test',displayName:'Consulta limitada',fullName:'Consulta limitada'};
+    const scopedViewer={userId:'test-scoped-viewer',email:'scoped@example.test',displayName:'Consulta limitada',fullName:'Consulta limitada',emailVerified:true};
     let scopedViewerId,confidential,restrictedPerson;
     await t.test('AC5/9 A: visita histórica autorizada no revela presencia actual de otra sucursal',async()=>{
       const r=await action('user.save',{email:scopedViewer.email,name:scopedViewer.displayName,role:'viewer',active:1,can_export:1,branch_ids:[state.branches[0].id]});assert.equal(r.status,200);scopedViewerId=r.data.id;
@@ -216,20 +213,33 @@ await test('Integración con D1 y R2 reales en un entorno temporal', async t => 
       assert.equal((await json('/api/data?view=visits',{},scopedViewer)).data.total,0);
       assert.equal((await json('/api/dashboard',{},scopedViewer)).data.people,0);
     });
-    await t.test('AC9 B: PNG, JPEG y WebP válidos se conservan byte por byte',async()=>{
+    await t.test('AC6: autoría no conserva acceso a foto tras revocación',async()=>{
+      const grant={id:scopedViewerId,email:scopedViewer.email,name:scopedViewer.displayName,role:'operator',active:1,can_export:0,branch_ids:[state.branches[0].id]};
+      assert.equal((await action('user.save',grant)).status,200);
+      const created=await action('person.save',{first_name:'Autoría',last_name:'Prueba',cedula:'PHOTO-REVOKE',declared_age:30,occupation:'Prueba'},scopedViewer);assert.equal(created.status,200);
+      const form=new FormData();form.set('file',new File([await readFile(join(root,'tests/fixtures/valid.png'))],'photo.png',{type:'image/png'}));
+      assert.equal((await request('/api/photo/'+created.data.id,{method:'POST',body:form},scopedViewer)).status,200);
+      assert.equal((await action('intake.save',{person_id:created.data.id,branch_id:state.branches[0].id,general:{}},scopedViewer)).status,200);
+      assert.equal((await action('user.save',{...grant,branch_ids:[state.branches[1].id]})).status,200);
+      assert.equal((await request('/api/photo/'+created.data.id,{},scopedViewer)).status,403,'Una ficha en la sucursal anterior limita el acceso aunque no haya visitas');
+      assert.equal((await action('user.save',{...grant,role:'viewer',branch_ids:[]})).status,200);
+      assert.equal((await request('/api/photo/'+created.data.id,{},scopedViewer)).status,403);
+    });
+    await t.test('AC9 B: PNG, JPEG y WebP válidos se recodifican en fotos privadas válidas y limitadas',async()=>{
       for(const [extension,type] of [['png','image/png'],['jpg','image/jpeg'],['webp','image/webp']]){
         const bytes=await readFile(join(root,'tests/fixtures/valid.'+extension)),form=new FormData();form.set('file',new File([bytes],'valid.'+extension,{type}));
         const result=await request('/api/photo/'+person,{method:'POST',body:form});assert.equal(result.status,200,await result.text());
-        const downloaded=await request('/api/photo/'+person);assert.equal(downloaded.headers.get('content-type'),type);assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),bytes);
+        const downloaded=await request('/api/photo/'+person);assert.equal(downloaded.headers.get('content-type'),type);const stored=Buffer.from(await downloaded.arrayBuffer());assert.ok(stored.length>0&&stored.length<=400*1024);const metadata=await sharp(stored).metadata();assert.equal(metadata.format,extension==='jpg'?'jpeg':extension);assert.equal(metadata.exif,undefined);assert.equal(metadata.xmp,undefined);const original=await sharp(bytes).metadata();assert.ok(metadata.width>0&&metadata.width<=original.width);assert.ok(metadata.height>0&&metadata.height<=original.height);assert.equal(downloaded.headers.get('cache-control'),'private, no-store');
       }
     });
     await t.test('AC9 B: cabeceras falsas, truncamientos y exceso de tamaño no sustituyen foto válida',async()=>{
       const png=await readFile(join(root,'tests/fixtures/valid.png'));
       const valid=new FormData();valid.set('file',new File([png],'valid.png',{type:'image/png'}));assert.equal((await request('/api/photo/'+person,{method:'POST',body:valid})).status,200);
+      const retained=Buffer.from(await (await request('/api/photo/'+person)).arrayBuffer());
       const invalid=[Buffer.from('89504e470d0a1a0a00000000494844520000000000000000','hex'),png.subarray(0,png.length-8),Buffer.from([255,216,255,224,0,0,255,217]),Buffer.from('RIFF0000WEBPVP8X0000000000000000')];
       for(const bytes of invalid){const form=new FormData();form.set('file',new File([bytes],'false.png',{type:'image/png'}));assert.equal((await request('/api/photo/'+person,{method:'POST',body:form})).status,400);}
       const oversized=new FormData();oversized.set('file',new File([Buffer.alloc(5*1024*1024+1)],'large.png',{type:'image/png'}));assert.equal((await request('/api/photo/'+person,{method:'POST',body:oversized})).status,400);
-      assert.deepEqual(Buffer.from(await (await request('/api/photo/'+person)).arrayBuffer()),png);
+      assert.deepEqual(Buffer.from(await (await request('/api/photo/'+person)).arrayBuffer()),retained);
     });
     await t.test('AC8: corrección autorizada conserva segundos y auditoría exacta de antes y después',async()=>{
       const p=await savePerson({cedula:'CORRECT-1'}),b=state.branches[0].id;
@@ -298,18 +308,48 @@ await test('Integración con D1 y R2 reales en un entorno temporal', async t => 
       await assert.rejects(()=>DB.prepare('UPDATE audit SET reason=?').bind('Alteración').run());
       await assert.rejects(()=>DB.prepare('DELETE FROM audit').run());
     });
+    let expectedIntake;
+    await t.test('AC3/4/7: ficha HTTP conserva cinco firmas y confidencial por sucursal',async()=>{
+      const general={nationality:'Panameña',family_contacts:[{relationship:'Madre',name:'Familiar ficticio',phone:'60000000',age:'60',email:'family@example.test',occupation:'Docente'}]};
+      for(const key of ['participant_signature','director_signature','commitment_signature','guardian_signature','representative_signature']){const bytes=await sharp(randomBytes(200*100*3),{raw:{width:200,height:100,channels:3}}).png().toBuffer();assert.ok(bytes.length<61440);general[key]='data:image/png;base64,'+bytes.toString('base64');}
+      const query='/api/intake?person_id='+person+'&branch_id='+state.branches[0].id;
+      const payload={person_id:person,branch_id:state.branches[0].id,general,confidential:{medical_allergies:'CONFIDENTIAL-ROUNDTRIP',pending_causes:'Nota voluntaria'}};
+      const saved=await action('intake.save',payload);assert.equal(saved.status,200,JSON.stringify(saved.data));
+      expectedIntake=(await json(query)).data;assert.deepEqual(expectedIntake.general,general);assert.ok(JSON.stringify(expectedIntake.general).length>400000);
+      assert.equal((await json(query,{},operator)).data.confidential.medical_allergies,'CONFIDENTIAL-ROUNDTRIP');
+      assert.equal((await action('intake.save',payload,operator)).status,403);
+      const opRow=await DB.prepare('SELECT * FROM users WHERE id=?').bind(operatorId).first();
+      const grant={id:operatorId,email:operator.email,name:opRow.name,role:'operator',active:1,can_export:0,branch_ids:[state.branches[0].id],confidential_branch_ids:[]};
+      assert.equal((await action('user.save',grant)).status,200);
+      assert.equal((await json(query,{},operator)).data.confidential,null);
+      assert.equal((await json('/api/intake?person_id='+person+'&branch_id='+state.branches[1].id,{},operator)).status,403);
+      assert.equal((await action('user.save',{...grant,confidential_branch_ids:grant.branch_ids})).status,200);
+      assert.equal((await json(query,{},operator)).data.confidential.medical_allergies,'CONFIDENTIAL-ROUNDTRIP');
+    });
+    await t.test('AC7: transporte HTTP devuelve errores JSON y rechaza operadores',async()=>{
+      const start={method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({size:2})};
+      const denied=await request('/api/restore-upload/start',start,operator);assert.equal(denied.status,403);assert.equal(typeof (await denied.json()).error,'string');
+      const begun=await json('/api/restore-upload/start',start);assert.equal(begun.status,200);
+      const id=begun.data.id;
+      try{
+        assert.equal((await request('/api/restore-upload/chunk?id='+id+'&index=0',{method:'POST',body:'{}'})).status,200);
+        const rejected=await json('/api/restore-upload/finish',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,reason:'Prueba de archivo inválido'})});
+        assert.equal(rejected.status,400);assert.equal(typeof rejected.data.error,'string');
+      }finally{await request('/api/restore-upload/cancel',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id})});}
+    });
     let downloadedBackup;
     await t.test('AC10: copia completa incluye datos y foto y no permite acceso operador',async()=>{
       assert.equal((await request('/api/backup',{},operator)).status,403);
-      assert.equal((await action('backup.create',{})).status,200);
+      const beforePrepare=(await json('/api/state')).data.last_backup;
+      const prepare=await action('backup.create',{});assert.equal(prepare.status,200);assert.equal(prepare.data.requires_download,true);assert.equal(prepare.data.download_url,'/api/backup');assert.equal((await json('/api/state')).data.last_backup,beforePrepare,'Preparar descarga no acredita una copia generada');
       const response=await request('/api/backup');assert.equal(response.status,200);const backup=await response.json();downloadedBackup=backup;verifyBackup(backup);
       const text=JSON.stringify(backup);assert.ok(text.includes('8-123-456'));assert.ok(text.includes('image/png')||text.includes('photos')||text.includes('files'));
       const updated=(await json('/api/state')).data;assert.ok(updated.last_backup);
     });
     await t.test('AC10: restauración íntegra en base nueva y rechazo previo de copia alterada',async()=>{
-      const restoreDB=await mf.getD1Database('RESTORE_DB'),restoreBucket=await mf.getR2Bucket('RESTORE_BUCKET');
-      for(const file of sqlFiles){const sql=await readFile(join(root,'drizzle',file),'utf8');for(const statement of sql.split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean))await restoreDB.prepare(statement).run();}
-      globalThis.__registroTestEnv.DB=restoreDB;globalThis.__registroTestEnv.BUCKET=restoreBucket;
+      await closeDatabase();
+      restorePostgres=await startTestPostgres();
+      const restoreDB=app.database();
       assert.equal((await json('/api/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,200);
       const altered=structuredClone(downloadedBackup);altered.data.people[0].first_name='Contenido alterado';
       const bad=new FormData();bad.set('reason','Prueba de integridad');bad.set('file',new File([JSON.stringify(altered)],'alterado.json',{type:'application/json'}));
@@ -326,18 +366,29 @@ await test('Integración con D1 y R2 reales en un entorno temporal', async t => 
       const overlapForm=new FormData();overlapForm.set('reason','Superposición con zonas diferentes');overlapForm.set('file',new File([JSON.stringify(overlapping)],'overlap.json',{type:'application/json'}));
       const invalidOverlap=await request('/api/restore',{method:'POST',body:overlapForm});assert.equal(invalidOverlap.status,409,await invalidOverlap.text());
       assert.equal((await json('/api/data?view=people')).data.total,0,'La restauración rechazada debe revertir sus filas');
-      const good=new FormData();good.set('reason','Restauración comprobada en entorno temporal');good.set('file',new File([JSON.stringify(downloadedBackup)],'respaldo.json',{type:'application/json'}));
-      const restored=await request('/api/restore',{method:'POST',body:good});assert.equal(restored.status,200,await restored.text());
+      await uploadRestore(new File([new Uint8Array([239,187,191]),JSON.stringify(downloadedBackup)],'respaldo.json',{type:'application/json'}),'Restauración comprobada en entorno temporal',(url,options)=>request(url,options));
       assert.equal((await json('/api/data?view=people')).data.total,downloadedBackup.data.people.length);
-      assert.deepEqual(Buffer.from(await (await request('/api/photo/'+person)).arrayBuffer()),await readFile(join(root,'tests/fixtures/valid.png')));
+      const restoredIntake=(await json('/api/intake?person_id='+person+'&branch_id='+state.branches[0].id)).data;assert.deepEqual(restoredIntake.general,expectedIntake.general);assert.deepEqual(restoredIntake.confidential,expectedIntake.confidential);
+      const restoredPhoto=downloadedBackup.photos.find(photo=>photo.person_id===person);assert.ok(restoredPhoto);assert.deepEqual(Buffer.from(await (await request('/api/photo/'+person)).arrayBuffer()),Buffer.from(restoredPhoto.base64,'base64'));
       for(const original of downloadedBackup.data.visits){const row=await restoreDB.prepare('SELECT * FROM visits WHERE id=?').bind(original.id).first();assert.equal(row.entry_at,new Date(original.entry_at).toISOString());assert.equal(row.exit_at,original.exit_at?new Date(original.exit_at).toISOString():null);assert.equal(row.entry_notes,original.entry_notes);for(const responsible of ['entry_user','exit_user','void_user'])assert.equal(row[responsible],original[responsible]);}
-      const restoredOperator=(await json('/api/state',{},operator));assert.equal(restoredOperator.status,200);assert.deepEqual(restoredOperator.data.user.branch_ids,[state.branches[0].id]);
+      // Restoration preserves records and assignments; it never reactivates accounts or old confidential grants.
+      assert.equal((await json('/api/state',{},operator)).status,403);
+      const restoredAccount=await restoreDB.prepare('SELECT * FROM users WHERE email=?').bind(operator.email).first();assert.equal(restoredAccount.active,0);assert.equal(restoredAccount.identity_id,null);
+      const restoredAssignments=(await restoreDB.prepare('SELECT branch_id,can_view_confidential FROM user_branches WHERE user_id=?').bind(restoredAccount.id).all()).results;
+      assert.deepEqual(restoredAssignments,[{branch_id:state.branches[0].id,can_view_confidential:0}]);
+      assert.ok(downloadedBackup.data.user_branches.some(grant=>grant.user_id===operatorId&&grant.can_view_confidential===1),'La copia contiene el permiso que no debe reactivarse');
+      const reactivated=await action('user.save',{id:restoredAccount.id,email:operator.email,name:restoredAccount.name,role:'operator',active:1,can_export:0,branch_ids:restoredAssignments.map(grant=>grant.branch_id),confidential_branch_ids:[]});assert.equal(reactivated.status,200,JSON.stringify(reactivated.data));
+      const restoredOperator=await json('/api/state',{},operator);assert.equal(restoredOperator.status,200);assert.deepEqual(restoredOperator.data.user.branch_ids,[state.branches[0].id]);assert.deepEqual(restoredOperator.data.user.confidential_branch_ids,[]);
       const audits=(await json('/api/data?view=audit')).data;assert.ok(audits.total>=downloadedBackup.data.audit.length);assert.ok(audits.rows.some(a=>a.action==='backup.restore'));
-      globalThis.__registroTestEnv.DB=DB;globalThis.__registroTestEnv.BUCKET=BUCKET;
+      await closeDatabase();
+      process.env.CLAMOR_DATABASE_URL=postgres.url;
     });
   } finally {
-    await mf.dispose();
-    await rm(temp,{recursive:true,force:true});
-    delete globalThis.__registroTestEnv;delete globalThis.__registroTestIdentity;
+    await closeDatabase?.();
+    await restorePostgres?.stop();
+    await postgres.stop();
+    if(originalDatabaseUrl===undefined)delete process.env.CLAMOR_DATABASE_URL;else process.env.CLAMOR_DATABASE_URL=originalDatabaseUrl;
+    if(originalOwner===undefined)delete process.env.CLAMOR_OWNER_EMAIL;else process.env.CLAMOR_OWNER_EMAIL=originalOwner;
+    delete globalThis.__registroTestIdentity;
   }
 });

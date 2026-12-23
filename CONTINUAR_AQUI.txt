@@ -1,0 +1,53 @@
+ACTUALIZACIÓN — 23-12-2026
+Usuario autorizó retomar. Revisión final cerrada: APPROVE WITH NITS, cero bloqueos.
+104 pruebas y build/typecheck aprobados del mismo código (68 hashes sin cambios).
+AWS consultado hoy: cuenta FREE/ACTIVE,100USD créditos; recursos sin violaciones Basic; preview sin logsHTTP. Backend todavía inexistente; GitHub sin ramas.
+No hubo commit/push/despliegue ni cambio de plan. El siguiente paso es aprobar la publicación concreta descrita en 02-DOCS/wiki/sdd/releases/preview-amplify.md.
+La revisión ya no está pendiente: NO reiniciar rondas ni volver a implementar.
+Una mejora menor registrada: recargar foto si coincide con primer guardado de ficha.
+
+--- Registro anterior de la pausa ---
+CLAMOR CONECTA — PUNTO DE CONTINUACIÓN
+Pausa solicitada por el usuario el 22 de diciembre de 2026: continuar mañana.
+Carpeta: /Users/joseluis/Desktop/Clamor_Conecta
+Rama: migracion-amplify. No se ha hecho commit/push de la migración ni despliegue nuevo.
+
+IMPLEMENTADO Y GUARDADO LOCALMENTE
+Next.js/Amplify Gen3, PostgreSQL17 y Better Auth mediante SDK oficial.
+Ficha del PDF por persona/sucursal, familiares y cinco firmas gráficas.
+Confidenciales: administradores o responsables expresamente autorizados de cada sucursal; edición solo admin.
+Fotos privadas PostgreSQL, entrada5MiB y almacenamiento400KiB máximo.
+Respaldo manual completo; restauración mediante fragmentos1MiB y transacción integral.
+Migraciones con nombres14dígitos UTC, preparador PostgreSQL local y documentación actualizados.
+ECC y RSC previamente instalados. No se cambió plan de AWS.
+
+VERIFICACIÓN MÁS RECIENTE
+104/104 pruebas aprobadas, PostgreSQL real temporal; typecheck y build:amplify aprobados.
+Paquete local: .amplify/. El build no demuestra backend ni inicio de sesión reales en AWS.
+Estado fuente revisado: manifiesto SHA256322a01ed16f2da1ef5d3ffbf489ef6611f018cdfdda3a6f4bddbc9fd78f27413.
+Base Git dffc6812f8cd6a326e608bc293146d97e42b6506 más cambios guardados.
+Revisión independiente: rondas1 y2 corregidas; ronda3 pendiente de consolidación al pausar.
+Seguridad ronda3 terminó sin hallazgos. Corrección informó41 pruebas focalizadas y typecheck aprobados; se interrumpió antes del dictamen.
+Pruebas ronda3 informó sin hallazgos por trazado y2 pruebas cliente aprobadas; se interrumpió al redactar.
+No repetir toda la implementación. Consultar primero los informes y los cambios actuales.
+
+PARA RETOMAR
+1. Leer README.md y 02-DOCS/wiki/sdd/progress/amplify-ingresos.md.
+2. Leer 02-DOCS/wiki/sdd/reviews/amplify-ingresos.md y evidencias-pausa/.
+3. Cerrar revisión ronda3 de la divergencia existente, sin reiniciar su presupuesto.
+4. Con el resultado concreto, obtener aprobación final de publicación que exige la guía review para riesgo2.
+5. Verificar estado real de AWS y plan activo antes de provisionar backend/vista previa.
+6. Antes de usar recuperación real, verificar registros HTTP desactivados en el entorno. Procedimiento en README.
+
+DECISIONES VIGENTES
+Nombre Clamor Conecta; repositorio https://github.com/JLCHOY77/Clamor-conecta.git.
+Ohio us-east-2; horario America/Panama; propietario jlg477@gmail.com.
+Aplicación AWS clamor-conecta y entornos preview/production creados previamente; backend y despliegue pendientes de verificación real.
+No activar plan pagado ni publicar producción automáticamente.
+Copias automáticas externas pendientes de escoger destino; respaldo manual sí implementado.
+Documento fuente: /Users/joseluis/Downloads/Scan17-12-2026-165249.pdf.
+
+SEGURIDAD DEL PROYECTO
+.local-tools/ contiene sesión temporal AWS privada, está excluida de Git y no se debe compartir.
+No subir respaldos ni el PDF original al repositorio. Las pruebas usan datos ficticios aislados.
+El sitio anterior queda como referencia histórica; no se ha modificado durante esta implementación.
