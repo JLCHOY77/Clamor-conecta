@@ -30,3 +30,6 @@
 - [Contraseña temporal publicada y comprobada](sdd/verifications/clave-temporal-2026-12-23.md)
 - [Registro completo y personas visibles](sdd/specs/registro-completo.md)
 - [Plan de corrección del registro](sdd/plans/registro-completo.md)
+
+- [Ficha de ejemplo completada](ftd/completar-ejemplo.md)
+- [Sucursal de la ficha en Personas](ftd/sucursal-en-personas.md)
