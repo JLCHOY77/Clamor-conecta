@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type FormEven
 import IntakeForm from "./components/intake-form";
 import {uploadRestore} from "../lib/restore-upload";
 import { signOut } from "../lib/auth-client";
+import { PASSWORD_CHANGE_PATH, PASSWORD_CHANGE_REQUIRED } from "../lib/password-change";
 import { operationalDate, localDateTime, localToInstant, correctedInstant, reportQuery, spanishError } from "./components/ui-utils";
 import { Users, LayoutDashboard, LogIn, LogOut, Building2, ClipboardList, BarChart3, Settings, ShieldCheck, Search, Plus, X, Menu, Download, Camera, Image as ImageIcon, RefreshCw, Check, AlertCircle, Clock, Pencil, Eye, MapPin, CalendarDays, FileText, Database, CheckCircle2, ChevronLeft, ChevronRight, UserRound, Upload, CircleHelp } from "lucide-react";
 
@@ -18,7 +19,7 @@ type Row = Person | Visit | User | Audit;
 const roles = { admin:"Administrador", operator:"Operador", viewer:"Consulta" };
 const views = [ {id:"home",label:"Inicio",icon:LayoutDashboard}, {id:"people",label:"Personas",icon:Users}, {id:"present",label:"Personas presentes",icon:LogIn}, {id:"visits",label:"Movimientos",icon:ClipboardList}, {id:"reports",label:"Reportes",icon:BarChart3}, {id:"admin",label:"Administración",icon:Settings} ];
 class ApiError extends Error { status:number; constructor(message:string,status:number){super(message);this.status=status;} }
-async function api<T>(url:string, init?:RequestInit):Promise<T> { const r=await fetch(url,{cache:"no-store",...init}); if(!r.ok){ const e=await r.json().catch(()=>({})) as {error?:string};throw new ApiError(e.error||"No se pudo completar la solicitud. Inténtalo de nuevo.",r.status); } return r.json(); }
+async function api<T>(url:string, init?:RequestInit):Promise<T> { const r=await fetch(url,{cache:"no-store",...init}); if(!r.ok){ const e=await r.json().catch(()=>({})) as {error?:string;code?:string};if(r.status===403&&e.code===PASSWORD_CHANGE_REQUIRED)window.location.replace(PASSWORD_CHANGE_PATH);throw new ApiError(e.error||"No se pudo completar la solicitud. Inténtalo de nuevo.",r.status); } return r.json(); }
 const action = (name:string,payload:Record<string,unknown>) => api<{ok:boolean;id?:string;requires_download?:boolean;download_url?:string}>("/api/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:name,payload})});
 function params(values:Record<string,string|number|undefined>) { const q=new URLSearchParams(); for(const [k,v] of Object.entries(values)) if(v!==undefined&&v!=="")q.set(k,String(v)); return q.toString(); }
 function date(value:string|null|undefined, zone="America/Panama") { return operationalDate(value,zone); }

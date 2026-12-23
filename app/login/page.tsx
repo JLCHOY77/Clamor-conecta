@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState,type FormEvent} from 'react';
 import {authClient,signIn} from '../../lib/auth-client';
+import {PASSWORD_CHANGE_PATH} from '../../lib/password-change';
 export default function Login(){
  const [mode,setMode]=useState<'login'|'forgot'|'reset'>('login'),[token,setToken]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  useEffect(()=>{const value=new URLSearchParams(window.location.search).get('token');if(value){setToken(value);setMode('reset');window.history.replaceState(null,'','/login');}},[]);
@@ -14,8 +15,8 @@ export default function Login(){
    }else if(mode==='reset'){
     const r=await auth!.resetPassword({token,newPassword:String(data.get('password'))});if(r.error)throw new Error('El enlace no es válido o ha vencido. Solicita uno nuevo.');setToken('');setMode('login');setMessage('Contraseña actualizada. Ya puedes iniciar sesión.');
    }else{
-    await signIn(String(data.get('identifier')),String(data.get('password')));
-    window.location.assign('/');
+    const changeRequired=await signIn(String(data.get('identifier')),String(data.get('password')));
+    window.location.assign(changeRequired?PASSWORD_CHANGE_PATH:'/');
    }
   }catch(err){setError(err instanceof Error?err.message:'No se pudo completar la solicitud.');}finally{setBusy(false);}
  }

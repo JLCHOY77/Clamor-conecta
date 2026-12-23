@@ -23,3 +23,6 @@
 - [Revisión de acceso por usuario](sdd/reviews/acceso-usuario.md)
 
 - [Acceso publicado y verificado en AWS](sdd/verifications/acceso-usuario-2026-12-23.md)
+
+- [Contraseña temporal y cambio obligatorio](sdd/specs/clave-temporal.md)
+- [Plan de contraseña temporal](sdd/plans/clave-temporal.md)

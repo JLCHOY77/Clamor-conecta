@@ -40,6 +40,10 @@ test('el formulario manda las credenciales a login y logout espera revocación',
   await form.props.onSubmit({currentTarget,preventDefault:()=>{prevented=true;}});
   assert.equal(prevented,true);assert.equal(redirect,'/');
   assert.equal(sent.url,'/api/login');assert.equal(sent.init.method,'POST');assert.deepEqual(JSON.parse(sent.init.body),{identifier:'Operador_1',password:'test-password-only'});
+  globalThis.fetch=async()=>Response.json({ok:true,passwordChangeRequired:true});
+  await form.props.onSubmit({currentTarget,preventDefault(){}});
+  assert.equal(redirect,'/cambiar-contrasena');
+  globalThis.fetch=async(url,init)=>{sent={url,init};return Response.json({ok:true});};
   await signOut();assert.equal(sent.url,'/api/logout');assert.equal(redirect,'/login');
   redirect=undefined;globalThis.fetch=async()=>Response.json({error:'No se pudo iniciar sesión.'},{status:401});
   await assert.rejects(signIn('wrong','wrong'),/No se pudo iniciar/);await assert.rejects(signOut(),/cerrar/);assert.equal(redirect,undefined);

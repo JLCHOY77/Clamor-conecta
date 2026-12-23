@@ -1,4 +1,5 @@
 import {login,logout} from './login';
+import {handlePasswordChange} from './password-change';
 import {handleRestoreUpload} from './restore-upload';
 import {readJson} from './request-json';
 import {getIntake} from './intakes';
@@ -14,6 +15,7 @@ async function handleRequest(req: Request): Promise<Response> {
         const url = new URL(req.url), path = url.pathname.replace(/\/$/, '');
         if(path==='/api/login')return await login(req);
         if(path==='/api/logout')return await logout(req);
+        if(path==='/api/password-change')return await handlePasswordChange(req);
         if (req.method === 'POST')
             checkOrigin(req);
         if (path === '/api/state') {
@@ -25,7 +27,7 @@ async function handleRequest(req: Request): Promise<Response> {
                 if(!mayInitialize(i,process.env.CLAMOR_OWNER_EMAIL))fail(403,'La configuración inicial corresponde al propietario autorizado.');
                 return json({ needs_setup: true, user: null, identity: { email: i.email, name: i.displayName }, branches: [], settings: { timezone: 'America/Panama', retention_days: null }, last_backup: null });
             }
-            const u = await user();
+            const u = await user(i);
             const s = scope(u, 'id');
             const branches = await all('SELECT id,name,address,description,active FROM branches WHERE ' + s.sql + ' ORDER BY name', s.args);
             await autoBackup(u);

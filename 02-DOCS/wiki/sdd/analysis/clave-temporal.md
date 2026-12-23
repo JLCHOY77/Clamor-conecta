@@ -1,0 +1,2 @@
+# Análisis de contraseña temporal
+Sin contradicciones pendientes. La nueva petición autoriza reemplazar la contraseña propietaria por una temporal, y sustituye el límite anterior que impedía cambiarla. Mantiene verificación, permisos, región, plan y preview. AC1–7 cubiertos por T1/T2. Un único responsable de código evita conflicto entre guard y ruta de cambio; raíz mantiene documentación y operación cloud. Preparación en dos estados evita apertura prematura si falla el proveedor. Migración aditiva y marca privada fuera de backups.

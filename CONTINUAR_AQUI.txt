@@ -1,3 +1,12 @@
+CAMBIO EN CURSO — CLAVE TEMPORAL
+El propietario pidió una clave inicial y cambio obligatorio con confirmación.
+Ahora autoriza establecer su contraseña temporal; todavía no se ha emitido.
+Spec/plan/progress: 02-DOCS/wiki/sdd/*/clave-temporal.md; base22dca86.
+Contrato real del proveedor comprobado con fixture eliminado. Código T1 en construcción.
+No ejecutar .local-tools/issue-owner-temporary-password.mjs antes del despliegue y smoke nuevo.
+Clave final solo en memoria y entrega al usuario, nunca en archivos/Git/documentación.
+
+--- Última versión publicada ---
 CLAMOR CONECTA — ESTADO 23-12-2026
 
 ACCESO POR USUARIO PUBLICADO

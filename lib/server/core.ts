@@ -1,5 +1,7 @@
-import { database } from '../../db/postgres';
-import { getVerifiedIdentity, currentAuthRequest } from './auth';
+import { database, query } from '../../db/postgres';
+import { getVerifiedIdentity, currentAuthRequest, type Identity } from './auth';
+import { PASSWORD_CHANGE_REQUIRED } from '../password-change';
+import { passwordChangeState } from './password-change-state';
 export type Row = Record<string, any>;
 export type AppUser = Row & {
     id: string;
@@ -9,7 +11,7 @@ export type AppUser = Row & {
     confidential_branch_ids: string[];
 };
 export class ApiError extends Error {
-    constructor(public status: number, message: string) { super(message); }
+    constructor(public status: number, message: string, public code?: string) { super(message); }
 }
 export function fail(status: number, msg: string): never { throw new ApiError(status, msg); }
 export const now = () => new Date().toISOString();
@@ -31,9 +33,19 @@ export function text(v: any, name: string, required = false, max = 500) { if (ty
 export function flag(v: any, defaultValue = 1) { if (v === undefined)
     return defaultValue; if (v !== 0 && v !== 1 && v !== false && v !== true)
     fail(400, 'Valor de estado inválido.'); return v ? 1 : 0; }
-export async function identity() { const request=currentAuthRequest(); const i = request ? await getVerifiedIdentity(request) : null; if (!i)
-    fail(401, 'Inicia sesión para continuar.'); return i!; }
-export async function user(): Promise<AppUser> { const i = await identity(); const u = await first('SELECT * FROM users WHERE email=?', [i.email.toLowerCase().trim()]); if (!u || !u.active)
+export async function identity() {
+    const request = currentAuthRequest();
+    if (!request) fail(401, 'Inicia sesión para continuar.');
+    // Keep the initial marks visible to an in-flight data request even if a concurrent change revokes its session and clears the mark.
+    const pending = await query<{ identity_id: string }>('SELECT identity_id FROM private.password_changes');
+    const i = await getVerifiedIdentity(request);
+    if (!i) fail(401, 'Inicia sesión para continuar.');
+    if (pending.some(row => row.identity_id === i.userId) || await passwordChangeState(i.userId)) {
+        throw new ApiError(403, 'Cambia tu contraseña temporal para continuar.', PASSWORD_CHANGE_REQUIRED);
+    }
+    return i;
+}
+export async function user(authorizedIdentity?: Identity): Promise<AppUser> { const i = authorizedIdentity ?? await identity(); const u = await first('SELECT * FROM users WHERE email=?', [i.email.toLowerCase().trim()]); if (!u || !u.active)
     fail(403, 'Tu cuenta no tiene acceso. Solicita al administrador que te autorice.'); if (u!.identity_id && u!.identity_id !== i.userId)
     fail(403, 'La identidad de la cuenta no coincide.'); if (!u!.identity_id)
     await db().prepare('UPDATE users SET identity_id=? WHERE id=? AND identity_id IS NULL').bind(i.userId, u!.id).run(); const bs = await all('SELECT branch_id,can_view_confidential FROM user_branches WHERE user_id=?', [u!.id]); return { ...u, branch_ids: bs.map(x => x.branch_id), confidential_branch_ids:bs.filter(x=>x.can_view_confidential===1).map(x=>x.branch_id) } as AppUser; }
@@ -74,7 +86,7 @@ export function checkOrigin(req: Request) { const origin = req.headers.get('orig
     fail(403, 'Solicitud de origen no permitido.'); if (req.headers.get('sec-fetch-site') === 'cross-site')
     fail(403, 'Solicitud de origen no permitido.'); }
 export function errorResponse(e: any) { if (e instanceof ApiError || e?.name==='IntakeValidationError' || e?.name==='AuthServiceError' || e?.name==='UsernameValidationError')
-    return json({ error: e.message }, e.status); const msg = String(e?.message || e); if (/UNIQUE.*normalized_cedula|people_cedula_unique/i.test(msg))
+    return json({ error: e.message, ...(e instanceof ApiError && e.code ? { code: e.code } : {}) }, e.status); const msg = String(e?.message || e); if (/UNIQUE.*normalized_cedula|people_cedula_unique/i.test(msg))
     return json({ error: 'Esta cédula ya está registrada. Busca y abre el expediente existente.' }, 409); if (/UNIQUE.*normalized_name|branches_name_unique/i.test(msg))
     return json({ error: 'Ya existe una sucursal con ese nombre.' }, 409); if (/users_username_unique/i.test(msg)) return json({ error: 'Ese nombre de acceso ya está asignado.' }, 409); if (/UNIQUE.*email|users_email_unique/i.test(msg))
     return json({ error: 'Ese correo ya tiene una cuenta.' }, 409); if (/overlap|open_visit|visits_one_open/i.test(msg))
