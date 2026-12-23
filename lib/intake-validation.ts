@@ -1,5 +1,6 @@
 import sharp from 'sharp';
-import {type GeneralIntake,type FamilyContact,intakeGroups,confidentialFields} from './intake-fields';
+import {type GeneralIntake,type FamilyContact,type ConfidentialIntake,type IntakeExceptions,type IntakeException,type IntakeField,
+ generalFields,confidentialFields,personIntakeFields,MAX_FAMILY_CONTACTS,familyRoles,familyFields,exceptionKinds,contactIndex} from './intake-fields';
 function invalid(message:string):never{throw Object.assign(new Error(message),{status:400,name:'IntakeValidationError'});}
 function object(value:unknown):Record<string,unknown>{
  if(!value||typeof value!=='object'||Array.isArray(value))invalid('Formato de ficha inválido.');
@@ -13,10 +14,11 @@ function string(value:unknown,label:string,max=500):string{
 function email(value:string){if(value&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))invalid('Correo electrónico inválido.');}
 export async function validateGeneral(value:unknown):Promise<GeneralIntake>{
  const source=object(value),out:GeneralIntake={family_contacts:[]};
- const fields=new Map(intakeGroups.flatMap(g=>g.fields).map(f=>[f.key,f]));
+ const fields=new Map(generalFields.map(f=>[f.key,f]));
  for(const [key,raw] of Object.entries(source)){
+  if(key==='exceptions'){out.exceptions=validateExceptions(raw,generalExceptionKeys);continue;}
   if(key==='family_contacts'){
-   if(!Array.isArray(raw)||raw.length>10)invalid('Máximo diez contactos familiares.');
+   if(!Array.isArray(raw)||raw.length>MAX_FAMILY_CONTACTS)invalid('Máximo '+MAX_FAMILY_CONTACTS+' contactos familiares.');
    out.family_contacts=raw.map(v=>{
     const item=object(v),contact:FamilyContact={relationship:'',name:'',phone:'',age:'',email:'',occupation:''};
     for(const [k,val] of Object.entries(item)){
@@ -51,12 +53,71 @@ export async function validateGeneral(value:unknown):Promise<GeneralIntake>{
  }
  return out;
 }
-export function validateConfidential(value:unknown):Record<string,string>{
+export function validateConfidential(value:unknown):ConfidentialIntake{
  const source=object(value),fields=new Map(confidentialFields.map(f=>[f.key,f.label]));
- const out:Record<string,string>={};
+ const out:ConfidentialIntake={};
  for(const [k,v] of Object.entries(source)){
+  if(k==='exceptions'){out.exceptions=validateExceptions(v,confidentialExceptionKeys);continue;}
   const label=fields.get(k);if(!label)invalid('Campo confidencial no permitido.');
   out[k]=string(v,label,4000);
  }
  return out;
+}
+
+const generalExceptionKeys=new Set([
+ ...generalFields.map(field=>field.key), ...Object.keys(personIntakeFields),
+ ...familyRoles.flatMap(role=>['family.'+role,...Object.keys(familyFields).map(key=>'family.'+role+'.'+key)]),
+]);
+const confidentialExceptionKeys=new Set(confidentialFields.filter(field=>!field.legacy).map(field=>field.key));
+
+function validateExceptions(value:unknown,keys:Set<string>):IntakeExceptions {
+ const out:IntakeExceptions={};
+ for (const [key,raw] of Object.entries(object(value))) {
+  if (!keys.has(key)) invalid('Campo de excepción no permitido.');
+  const item=object(raw),{kind}=item;
+  if (Object.keys(item).length!==2||!exceptionKinds.includes(kind as IntakeException['kind'])) invalid('Selecciona No aplica o No dispone.');
+  const reason=string(item.reason,'Motivo de la excepción',500);
+  if (!reason) invalid('Escribe el motivo de la excepción.');
+  out[key]={kind:kind as IntakeException['kind'],reason};
+ }
+ return out;
+}
+
+function requireAnswer(value:unknown,exception:IntakeException|undefined,label:string) {
+ if (value && exception) invalid(label+': registra un dato o una excepción.');
+ if (!value && !exception) invalid(label+': completa este dato o justifica su ausencia.');
+}
+
+function requireFields(fields:IntakeField[],data:GeneralIntake|ConfidentialIntake) {
+ for (const field of fields) {
+  if (field.legacy) continue;
+  if (field.whenOther && data[field.whenOther]!=='Otros') {
+   if (data.exceptions?.[field.key]) invalid(field.label+': la excepción requiere seleccionar Otros.');
+   continue;
+  }
+  requireAnswer(data[field.key],data.exceptions?.[field.key],field.label);
+ }
+}
+
+export function requireGeneral(general:GeneralIntake,person:Record<keyof typeof personIntakeFields,unknown>) {
+ for (const [key,label] of Object.entries(personIntakeFields)) {
+  requireAnswer(person[key as keyof typeof personIntakeFields],general.exceptions?.[key],label);
+ }
+ requireFields(generalFields,general);
+ for (const role of familyRoles) {
+  const key='family.'+role, absent=general.exceptions?.[key];
+  const contact=general.family_contacts[contactIndex(general.family_contacts,role)];
+  const fields=Object.entries(familyFields) as [keyof typeof familyFields,string][];
+  if (contact && fields.some(([field])=>contact[field])) requireAnswer(true,absent,role);
+  if (!absent && !contact) requireAnswer(false,undefined,role);
+  for (const [field,label] of fields) {
+   const reason=general.exceptions?.[key+'.'+field];
+   if (absent && reason) invalid(role+': la excepción del contacto ya incluye sus datos.');
+   if (!absent) requireAnswer(contact[field],reason,role+' · '+label);
+  }
+ }
+}
+
+export function requireConfidential(data:ConfidentialIntake) {
+ requireFields(confidentialFields,data);
 }

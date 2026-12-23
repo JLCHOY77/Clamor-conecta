@@ -1,18 +1,41 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
-import { Check, ChevronLeft, FileText, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
-import { confidentialFields, intakeGroups, type FamilyContact, type GeneralIntake, type IntakeField, type IntakeResponse } from '../../lib/intake-fields';
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react';
+import { ChevronLeft, FileText, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { confidentialFields, intakeGroups, MAX_FAMILY_CONTACTS, familyRoles, familyFields, contactIndex, exceptionKinds,
+  type ConfidentialIntake, type FamilyContact, type GeneralIntake, type IntakeException, type IntakeField, type IntakeResponse } from '../../lib/intake-fields';
 
-type SaveInput = {personId:string;branchId:string;general:GeneralIntake;confidential:Record<string,string>;canEditGeneral:boolean;canEditConfidential:boolean;confidentialChanged:boolean};
-export function buildIntakeSavePayload(input:SaveInput) {
-  if (!input.canEditGeneral) throw new Error('Tu cuenta solo permite consultar esta ficha.');
-  return {person_id:input.personId,branch_id:input.branchId,general:input.general,
-    ...(input.canEditConfidential && input.confidentialChanged ? {confidential:input.confidential} : {})};
+export function revealInvalid(event:FormEvent<HTMLFormElement>) {
+  const first=event.currentTarget.querySelector('input:invalid,select:invalid,textarea:invalid');
+  if (first!==event.target) return;
+  for(let node=first?.parentElement;node;node=node.parentElement) {
+    if(node instanceof HTMLDetailsElement) node.open=true;
+  }
+}
+
+export function ExceptionField({id,label,value,disabled,canExcept=true,onChange,children}:{
+  id:string;label:string;value?:IntakeException;disabled:boolean;canExcept?:boolean;
+  onChange:(exception?:IntakeException)=>void;children:(excepted:boolean)=>ReactNode;
+}) {
+  const excepted=!!value;
+  return <div className="intake-answer">
+    {children(excepted)}
+    {!disabled&&canExcept?<div className="intake-exception">
+      <label className="field" htmlFor={id+'-exception'}>
+        <select id={id+'-exception'} aria-label={'Disponibilidad de '+label} value={value?.kind||''} onChange={e=>{
+          const kind=exceptionKinds.find(kind=>kind===e.target.value);
+          onChange(kind?{kind,reason:value?.reason||''}:undefined);
+        }}>
+          <option value="">Registrar dato</option>{exceptionKinds.map(kind=><option key={kind}>{kind}</option>)}
+        </select>
+      </label>
+      {value&&<label className="field" htmlFor={id+'-reason'}><span>Motivo · {label}</span><input id={id+'-reason'} required pattern={'.*\\S.*'} maxLength={500} value={value.reason} onChange={e=>onChange({...value,reason:e.target.value})}/></label>}
+    </div>:value&&<small>{value.kind} · {value.reason}</small>}
+  </div>;
 }
 
 const signaturePattern = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
-function SignatureField({id,label,value,disabled,onChange}:{id:string;label:string;value:string;disabled:boolean;onChange:(value:string)=>void}) {
+function SignatureField({id,label,value,disabled,required,onChange}:{id:string;label:string;value:string;disabled:boolean;required:boolean;onChange:(value:string)=>void}) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const drawing=useRef(false);
   const [error,setError]=useState('');
@@ -61,101 +84,147 @@ function SignatureField({id,label,value,disabled,onChange}:{id:string;label:stri
         <button type="button" className="btn ghost small" onClick={()=>{canvas.current?.getContext('2d')?.clearRect(0,0,600,200);setDirty(false);setError('');}}>Limpiar trazo</button>
         {value&&<button type="button" className="btn ghost small" onClick={()=>onChange('')}>Quitar firma registrada</button>}
       </div>
-      <label className="field"><span>Cargar {label.toLowerCase()} (PNG)</span><input id={id} type="file" accept="image/png" onChange={e=>{void upload(e.currentTarget.files?.[0]);e.currentTarget.value='';}}/></label>
+      <label className="field"><span>Cargar {label.toLowerCase()} (PNG)</span><input id={id} type="file" required={required&&!value} accept="image/png" onChange={e=>{void upload(e.currentTarget.files?.[0]);e.currentTarget.value='';}}/></label>
       {dirty&&<small>El trazo aún no está incorporado. Pulsa «Usar este trazo» antes de guardar la ficha.</small>}
     </>}
     {error&&<small className="inline-error" role="alert">{error}</small>}
   </div>;
 }
 
-function InputField({field,prefix,value,disabled,onChange}:{field:IntakeField;prefix:string;value:string;disabled:boolean;onChange:(value:string)=>void}) {
-  const id=`${prefix}-${field.key}`;
-  if(field.type==='signature')return <SignatureField id={id} label={field.label} value={value} disabled={disabled} onChange={onChange}/>;
-  return <label className={'field '+(field.type==='textarea'?'wide':'')} htmlFor={id}>
-    <span>{field.label}</span>
-    {field.options?<select id={id} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>{field.options.map(option=><option key={option} value={option}>{option||'Sin registrar'}</option>)}</select>:
-      field.type==='textarea'?<textarea id={id} value={value} disabled={disabled} rows={3} maxLength={4000} onChange={e=>onChange(e.target.value)}/>:
-      <input id={id} type={field.type||'text'} value={value} disabled={disabled} maxLength={500} onChange={e=>onChange(e.target.value)}/>}
-  </label>;
+function InputField({field,prefix,data,disabled,onChange}:{
+  field:IntakeField;prefix:string;data:GeneralIntake|ConfidentialIntake;disabled:boolean;
+  onChange:(changes:{[key:string]:string;},exception?:IntakeException)=>void;
+}) {
+  const id=`${prefix}-${field.key}`, value=typeof data[field.key]==='string'?data[field.key] as string:'';
+  const exception=data.exceptions?.[field.key];
+  const update=(value:string)=>onChange({[field.key]:value});
+  const content=(excepted:boolean)=>{
+    const required=!disabled&&!excepted&&!field.legacy;
+    if(excepted)return <span className="field">{field.label}</span>;
+    if(field.type==='signature')return <SignatureField id={id} label={field.label} value={value} disabled={disabled} required={required} onChange={update}/>;
+    return <label className="field" htmlFor={id}>
+      <span>{field.label}</span>
+      {field.options?<select id={id} value={value} required={required} disabled={disabled} onChange={e=>update(e.target.value)}>{field.options.map(option=><option key={option} value={option}>{option||'Selecciona una opción'}</option>)}</select>:
+        field.type==='textarea'?<textarea id={id} value={value} required={required} disabled={disabled} rows={2} maxLength={4000} onChange={e=>{
+          e.target.setCustomValidity(e.target.value&&!e.target.value.trim()?'Escribe un valor o justifica su ausencia.':'');
+          update(e.target.value);
+        }}/>:<input id={id} type={field.type||'text'} value={value} required={required} disabled={disabled} pattern={'.*\\S.*'} maxLength={500} onChange={e=>update(e.target.value)}/>}
+    </label>;
+  };
+  return <div className={field.type==='textarea'||field.type==='signature'?'wide':undefined}>
+    <ExceptionField id={id} label={field.label} value={exception} disabled={disabled} canExcept={!field.legacy}
+      onChange={next=>onChange({[field.key]:next?'':value},next)}>{content}</ExceptionField>
+  </div>;
 }
 
-type DocumentProps = {general:GeneralIntake;confidential:Record<string,string>|null;canEditGeneral:boolean;canReadConfidential:boolean;canEditConfidential:boolean;busy:boolean;onGeneralChange:(value:GeneralIntake)=>void;onConfidentialChange:(value:Record<string,string>)=>void};
-const contactLabels:Record<keyof FamilyContact,string>={relationship:'Parentesco',name:'Nombre',phone:'Teléfono / celular',age:'Edad',email:'Correo electrónico',occupation:'Ocupación'};
-export function IntakeDocument({general,confidential,canEditGeneral,canReadConfidential,canEditConfidential,busy,onGeneralChange,onConfidentialChange}:DocumentProps) {
-  const disabled=!canEditGeneral||busy;
-  const contacts=Array.isArray(general.family_contacts)?general.family_contacts:[];
-  function changeContact(index:number,key:keyof FamilyContact,value:string) {onGeneralChange({...general,family_contacts:contacts.map((contact,i)=>i===index?{...contact,[key]:value}:contact)});}
+export function withException<T extends GeneralIntake|ConfidentialIntake>(data:T,key:string,value?:IntakeException):T {
+  const exceptions={...data.exceptions};
+  if(value)exceptions[key]=value;
+  else delete exceptions[key];
+  return {...data,exceptions};
+}
+
+type DocumentProps = {general:GeneralIntake;confidential:ConfidentialIntake|null;canEditGeneral:boolean;canReadConfidential:boolean;canEditConfidential:boolean;busy:boolean;onGeneralChange:(value:GeneralIntake)=>void;onConfidentialChange:(value:ConfidentialIntake)=>void;onReuse?:(section:string)=>void};
+const emptyContact:FamilyContact={relationship:'',name:'',phone:'',age:'',email:'',occupation:''};
+const contactLabels={relationship:'Parentesco',...familyFields};
+
+function FamilyFields({general,disabled,onChange}:{general:GeneralIntake;disabled:boolean;onChange:(value:GeneralIntake)=>void}) {
+  const contacts=general.family_contacts||[];
+  const primary=new Set(familyRoles.map(role=>contactIndex(contacts,role)));
+  function saveContact(index:number,contact:FamilyContact,data=general) {
+    const family_contacts=index<0?[...contacts,contact]:contacts.map((row,i)=>i===index?contact:row);
+    onChange({...data,family_contacts});
+  }
+  function input(id:string,key:keyof FamilyContact,contact:FamilyContact,change:(value:string)=>void,required=false) {
+    return <label className="field" htmlFor={id}><span>{contactLabels[key]}</span><input id={id} type={key==='email'?'email':key==='age'?'number':'text'} min={key==='age'?0:undefined} max={key==='age'?120:undefined} maxLength={250} pattern={'.*\\S.*'} value={contact[key]||''} required={required} disabled={disabled} onChange={e=>change(e.target.value)}/></label>;
+  }
+  return <details className="panel intake-section">
+    <summary>Familiares y contactos</summary>
+    {familyRoles.map(role=>{
+      const key='family.'+role,index=contactIndex(contacts,role), contact=contacts[index]??{...emptyContact,relationship:role};
+      return <fieldset key={role} className="intake-contact"><legend>{role}</legend>
+        <ExceptionField id={key} label={'contacto '+role} value={general.exceptions?.[key]} disabled={disabled} onChange={reason=>{
+          let next=withException(general,key,reason);
+          if(reason){
+            for(const field of Object.keys(familyFields)) next=withException(next,key+'.'+field);
+            next={...next,family_contacts:contacts.filter((_,i)=>i!==index)};
+          }
+          onChange(next);
+        }}>{absent=>!absent&&<div className="form-grid">
+          {(Object.keys(familyFields) as (keyof typeof familyFields)[]).map(field=>{
+            const id=key+'.'+field;
+            return <ExceptionField id={id} key={field} label={role+' · '+familyFields[field]} value={general.exceptions?.[id]} disabled={disabled} onChange={reason=>saveContact(index,{...contact,[field]:reason?'':contact[field]},withException(general,id,reason))}>
+              {excepted=>excepted?<span className="field">{familyFields[field]}</span>:input(id,field,contact,value=>saveContact(index,{...contact,[field]:value}),!disabled)}
+            </ExceptionField>;
+          })}
+        </div>}</ExceptionField>
+      </fieldset>;
+    })}
+    {contacts.map((contact,index)=>!primary.has(index)&&<fieldset key={index} className="intake-contact">
+      <legend>Contacto adicional</legend>
+      <div className="form-grid">{(Object.keys(contactLabels) as (keyof FamilyContact)[]).map(key=><div key={key}>{input(`contact-${index}-${key}`,key,contact,value=>saveContact(index,{...contact,[key]:value}))}</div>)}</div>
+      {!disabled&&<button type="button" className="btn ghost small" onClick={()=>onChange({...general,family_contacts:contacts.filter((_,i)=>i!==index)})}><Trash2 size={15}/>Quitar contacto</button>}
+    </fieldset>)}
+    {!disabled&&<button type="button" className="btn secondary small" disabled={contacts.length>=MAX_FAMILY_CONTACTS} onClick={()=>saveContact(-1,emptyContact)}><Plus size={15}/>Agregar familiar</button>}
+  </details>;
+}
+
+export function IntakeDocument({general,confidential,canEditGeneral,canReadConfidential,canEditConfidential,busy,onGeneralChange,onConfidentialChange,onReuse}:DocumentProps) {
+  const disabled=!canEditGeneral||busy, privateData=confidential||{};
+  const generalControl=(field:IntakeField)=><InputField key={field.key} field={field} prefix="general" data={general} disabled={disabled}
+    onChange={(changes,reason)=>{
+      let next=withException({...general,...changes},field.key,reason);
+      for(const dependent of intakeGroups.flatMap(group=>group.fields).filter(item=>item.whenOther===field.key)) {
+        if(changes[field.key]!=='Otros') next=withException(next,dependent.key);
+      }
+      onGeneralChange(next);
+    }}/>;
+  const privateControl=(field:IntakeField)=><InputField key={field.key} field={field} prefix="confidential" data={privateData}
+    disabled={!canEditConfidential||busy} onChange={(changes,reason)=>onConfidentialChange(withException({...privateData,...changes},field.key,reason))}/>;
   return <>
-    {intakeGroups.map((group,index)=><details key={group.title} open={index===0} className="panel" style={{marginBottom:14,padding:16}}>
-      <summary style={{cursor:'pointer',fontWeight:700,padding:'4px 0 12px'}}>{group.title}</summary>
-      {group.title.startsWith('Compromiso')&&<p className="text-muted" style={{marginBottom:12}}>Datos y firmas del documento presentado. Registra únicamente firmas realizadas por sus participantes.</p>}
-      <div className="form-grid">{group.fields.map(field=><InputField key={field.key} field={field} prefix="general" value={typeof general[field.key]==='string'?general[field.key] as string:''} disabled={disabled} onChange={value=>onGeneralChange({...general,[field.key]:value})}/>)}</div>
+    {intakeGroups.map(group=><details key={group.title} className="panel intake-section">
+      <summary>{group.title}</summary>
+      {onReuse&&(group.title.startsWith('Compromiso')||group.title==='Vinculación con Clamor')&&
+        <button type="button" className="btn ghost small" disabled={busy} onClick={()=>onReuse(group.title)}>Completar con datos del expediente</button>}
+      {group.title.startsWith('Compromiso')&&<p className="text-muted">Registra únicamente firmas realizadas por sus participantes.</p>}
+      <div className="form-grid">{group.fields.filter(field=>!field.whenOther||general[field.whenOther]==='Otros'||disabled&&general[field.key]).map(generalControl)}</div>
     </details>)}
-    <details className="panel" style={{marginBottom:14,padding:16}}>
-      <summary style={{cursor:'pointer',fontWeight:700,padding:'4px 0 12px'}}>Familiares y contactos ({contacts.length})</summary>
-      <p className="text-muted">Padre, madre, cónyuge, apoderado u otros contactos. Hasta 10 personas.</p>
-      {contacts.map((contact,index)=><fieldset key={index} style={{border:'1px solid #ddd',borderRadius:8,padding:12,margin:'12px 0'}}>
-        <legend>Contacto {index+1}</legend><div className="form-grid">{(Object.keys(contactLabels) as (keyof FamilyContact)[]).map(key=><label className="field" key={key} htmlFor={`contact-${index}-${key}`}><span>{contactLabels[key]}</span><input id={`contact-${index}-${key}`} type={key==='email'?'email':key==='age'?'number':'text'} min={key==='age'?0:undefined} max={key==='age'?120:undefined} maxLength={250} value={contact[key]||''} disabled={disabled} onChange={e=>changeContact(index,key,e.target.value)}/></label>)}</div>
-        {canEditGeneral&&<button type="button" className="btn ghost small" disabled={busy} onClick={()=>onGeneralChange({...general,family_contacts:contacts.filter((_,i)=>i!==index)})}><Trash2 size={15}/>Quitar contacto {index+1}</button>}
-      </fieldset>)}
-      {canEditGeneral&&<button type="button" className="btn secondary small" disabled={busy||contacts.length>=10} onClick={()=>onGeneralChange({...general,family_contacts:[...contacts,{relationship:'',name:'',phone:'',age:'',email:'',occupation:''}]})}><Plus size={15}/>Agregar familiar</button>}
-    </details>
-    {canReadConfidential&&<details className="panel" style={{marginBottom:14,padding:16,borderColor:'#BD2229'}}>
-      <summary style={{cursor:'pointer',fontWeight:700,padding:'4px 0 12px'}}>Información confidencial</summary>
-      <div className="info-box" style={{marginBottom:14}}><ShieldCheck size={20}/><p>{canEditConfidential?'Acceso administrativo. Registra solo información proporcionada para este expediente.':'Consulta autorizada para esta sucursal. La edición está reservada al administrador.'}</p></div>
-      <details className="info-box" style={{display:'block',marginBottom:14}}><summary>Referencia al formulario original</summary><p>Transcripción para cotejar el documento. Estos rótulos no clasifican a la persona ni constituyen diagnósticos. Registra únicamente información voluntaria y pertinente. «SECTORIO» se conserva sin interpretación.</p><p><strong>Causas pendientes:</strong> DEUDA · JUICIO · POLICIA · AJUSTE DE CUENTA.</p><p><strong>Antecedentes médicos:</strong> MEDICAMENTOS QUE CAUSEN ALERGIAS DE GRAVEDAD · TBC · ENFERMEDADES VENERIAS · VIH U OTROS.</p><p><strong>Texto del apartado D:</strong> NARCOTRAFICO · TERRORISMO · VIOLACION · INCESTO · HOMICIDA · BRUJERIA · HOMOSEXUALISMO · SUICIDA · ZOOFILIA · NECROFILIA · PEDOFILIA · PORNOGRAFIA · LUDOPATIA · SECTORIO · TRATAMIENTO.</p></details>
-      <div className="form-grid">{confidentialFields.map(field=><InputField key={field.key} field={field} prefix="confidential" value={confidential?.[field.key]||''} disabled={!canEditConfidential||busy} onChange={value=>onConfidentialChange({...confidential,[field.key]:value})}/>)}</div>
+    <FamilyFields general={general} disabled={disabled} onChange={onGeneralChange}/>
+    {canReadConfidential&&<details className="panel intake-section">
+      <summary>Información confidencial</summary>
+      <div className="info-box"><ShieldCheck size={20}/><p>{canEditConfidential?'Registra únicamente información declarada para este expediente.':'Consulta autorizada para esta sucursal.'}</p></div>
+      <div className="form-grid">{confidentialFields.filter(field=>field.key!=='sexual_orientation'&&(!field.legacy||privateData[field.key])).map(privateControl)}</div>
+      <fieldset className="intake-contact"><legend>Información personal declarada</legend>{confidentialFields.filter(field=>field.key==='sexual_orientation').map(privateControl)}</fieldset>
     </details>}
   </>;
 }
 
-type IntakeFormProps = {person:{id:string;first_name:string;last_name:string;cedula:string};branches:{id:string;name:string}[];canEditGeneral:boolean;initialBranchId?:string|null;onBack:()=>void;onSaved:()=>void};
-export default function IntakeForm({person,branches,canEditGeneral,initialBranchId,onBack,onSaved}:IntakeFormProps) {
+type IntakeFormProps = {person:{id:string;first_name:string;last_name:string;cedula:string};branches:{id:string;name:string}[];initialBranchId?:string|null;onBack:()=>void};
+export default function IntakeForm({person,branches,initialBranchId,onBack}:IntakeFormProps) {
   const [branchId,setBranchId]=useState(()=>branches.some(branch=>branch.id===initialBranchId)?initialBranchId!:branches.length===1?branches[0].id:'');
   const [loaded,setLoaded]=useState<{branchId:string;data:IntakeResponse}|null>(null);
-  const [general,setGeneral]=useState<GeneralIntake>({family_contacts:[]});
-  const [confidential,setConfidential]=useState<Record<string,string>>({});
-  const [confidentialChanged,setConfidentialChanged]=useState(false);
-  const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [loading,setLoading]=useState(false),[error,setError]=useState('');
   const [reload,setReload]=useState(0);
-  const sequence=useRef(0),savingNow=useRef(false),saveAbort=useRef<AbortController|null>(null);
   const record=loaded?.branchId===branchId?loaded.data:null;
-  useEffect(()=>()=>{saveAbort.current?.abort();},[]);
   useEffect(()=>{
-    const controller=new AbortController(),current=++sequence.current;
-    setLoaded(null);setGeneral({family_contacts:[]});setConfidential({});setConfidentialChanged(false);setError('');setNotice('');
-    if(!branchId||!branches.some(branch=>branch.id===branchId)){setLoading(false);return()=>controller.abort();}
+    const controller=new AbortController();
+    setLoaded(null);setError('');
+    if(!branchId||!branches.some(branch=>branch.id===branchId)){setLoading(false);return;}
     setLoading(true);
     void fetch(`/api/intake?${new URLSearchParams({person_id:person.id,branch_id:branchId})}`,{cache:'no-store',signal:controller.signal})
       .then(async response=>{const data=await response.json() as IntakeResponse & {error?:string};if(!response.ok)throw new Error(data.error||'No se pudo cargar la ficha.');return data as IntakeResponse;})
-      .then(data=>{if(current!==sequence.current||controller.signal.aborted)return;setLoaded({branchId,data});setGeneral({...data.general,family_contacts:data.general?.family_contacts||[]});setConfidential(data.can_read_confidential?data.confidential||{}:{});})
-      .catch(cause=>{if(!controller.signal.aborted&&current===sequence.current)setError(cause instanceof Error?cause.message:'No se pudo cargar la ficha.');})
-      .finally(()=>{if(!controller.signal.aborted&&current===sequence.current)setLoading(false);});
-    return()=>{controller.abort();};
+      .then(data=>{if(!controller.signal.aborted)setLoaded({branchId,data});})
+      .catch(cause=>{if(!controller.signal.aborted)setError(cause instanceof Error?cause.message:'No se pudo cargar la ficha.');})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+    return()=>controller.abort();
   },[person.id,branchId,reload,branches.map(branch=>branch.id).join(',')]);
-  async function save(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();if(!record||loading||savingNow.current||!canEditGeneral)return;
-    const current=sequence.current;saveAbort.current=new AbortController();savingNow.current=true;setSaving(true);setError('');setNotice('');
-    try {
-      const payload=buildIntakeSavePayload({personId:person.id,branchId,general,confidential,canEditGeneral,canEditConfidential:record.can_edit_confidential,confidentialChanged});
-      const response=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'intake.save',payload}),signal:saveAbort.current.signal});
-      const data=await response.json() as {error?:string};if(!response.ok){if(response.status===401||response.status===403){setLoaded(null);setConfidential({});}throw new Error(data.error||'No se pudo guardar la ficha.');}
-      if(current===sequence.current){setConfidentialChanged(false);setNotice('Ficha guardada.');onSaved();}
-    }catch(cause){if(!saveAbort.current?.signal.aborted)setError(cause instanceof Error?cause.message:'No se pudo guardar la ficha.');}
-    finally{savingNow.current=false;setSaving(false);}
-  }
   return <section style={{padding:'0 24px 24px'}} aria-labelledby="intake-title">
-    <div className="panel-heading"><div><h3 id="intake-title"><FileText size={18}/> Ficha de ingreso</h3><p>{person.first_name} {person.last_name} · Cédula {person.cedula}</p></div><button type="button" className="btn ghost small" disabled={saving} onClick={onBack}><ChevronLeft size={16}/>Volver al historial</button></div>
-    <label className="field" htmlFor="intake-branch"><span>Sucursal de la ficha</span><select id="intake-branch" value={branchId} disabled={saving} onChange={e=>setBranchId(e.target.value)}><option value="">Selecciona una sucursal</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
+    <div className="panel-heading"><div><h3 id="intake-title"><FileText size={18}/> Ficha de ingreso</h3><p>{person.first_name} {person.last_name} · Cédula {person.cedula}</p></div><button type="button" className="btn ghost small" onClick={onBack}><ChevronLeft size={16}/>Volver al historial</button></div>
+    <label className="field" htmlFor="intake-branch"><span>Sucursal de la ficha</span><select id="intake-branch" value={branchId} onChange={e=>setBranchId(e.target.value)}><option value="">Selecciona una sucursal</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
     {!branches.length&&<p className="text-muted">No tienes sucursales asignadas para consultar esta ficha.</p>}
-    {branchId&&<div className="button-row" style={{margin:'12px 0'}}><button type="button" className="btn ghost small" disabled={saving||loading} onClick={()=>setReload(value=>value+1)}><RefreshCw size={15}/>Actualizar ficha</button></div>}
+    {branchId&&<div className="button-row" style={{margin:'12px 0'}}><button type="button" className="btn ghost small" disabled={loading} onClick={()=>setReload(value=>value+1)}><RefreshCw size={15}/>Actualizar ficha</button></div>}
     {loading&&<p role="status">Cargando ficha…</p>}
     {error&&<div className="alert error" role="alert">{error}</div>}
-    {notice&&<div className="alert" role="status">{notice}</div>}
-    {record&&!loading&&<form onSubmit={save}>
-      <p className="text-muted" style={{margin:'12px 0'}}>Los datos complementarios son opcionales. Nombres, cédula, edad, ocupación y fotografía se administran desde el expediente.</p>
-      <IntakeDocument general={general} confidential={confidential} canEditGeneral={canEditGeneral} canReadConfidential={record.can_read_confidential} canEditConfidential={record.can_edit_confidential&&canEditGeneral} busy={saving} onGeneralChange={setGeneral} onConfidentialChange={value=>{setConfidential(value);setConfidentialChanged(true);}}/>
-      {canEditGeneral?<button type="submit" className="btn" disabled={saving}>{saving?<RefreshCw className="spin" size={17}/>:<Check size={17}/>} {saving?'Guardando…':'Guardar ficha'}</button>:<p className="text-muted">Tu cuenta tiene acceso de consulta.</p>}
-    </form>}
+    {record&&!loading&&<IntakeDocument general={record.general} confidential={record.confidential} canEditGeneral={false} canReadConfidential={record.can_read_confidential} canEditConfidential={false} busy={false} onGeneralChange={()=>{}} onConfidentialChange={()=>{}}/>}
   </section>;
 }

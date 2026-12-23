@@ -10,25 +10,11 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const path=fileURLToPath(new URL(`.intake-ui-${process.pid}.mjs`,import.meta.url));
 const bundle=await build({entryPoints:[root+'app/components/intake-form.tsx'],bundle:true,format:'esm',platform:'node',target:'node22',packages:'external',jsx:'automatic',write:false});
 await writeFile(path,bundle.outputFiles[0].text);
-const {buildIntakeSavePayload,IntakeDocument}=await import(pathToFileURL(path));
+const {IntakeDocument}=await import(pathToFileURL(path));
 await rm(path,{force:true});
 const general={email:'ana@example.test',family_contacts:[]};
 const confidential={personal_background:'Antecedente reservado de prueba'};
-const input={personId:'p1',branchId:'central',general,confidential,canEditGeneral:true,canEditConfidential:false,confidentialChanged:true};
 const baseProps={general,confidential,canEditGeneral:false,canReadConfidential:false,canEditConfidential:false,busy:false,onGeneralChange:()=>{},onConfidentialChange:()=>{}};
-
-test('responsable de consulta no envía antecedentes al guardar datos generales',()=>{
- const payload=buildIntakeSavePayload(input);
- assert.equal(payload.person_id,'p1');assert.equal(payload.branch_id,'central');assert.deepEqual(payload.general,general);
- assert.equal(Object.hasOwn(payload,'confidential'),false);
-});
-test('administrador solo envía antecedentes si fueron modificados',()=>{
- assert.equal(Object.hasOwn(buildIntakeSavePayload({...input,canEditConfidential:true,confidentialChanged:false}),'confidential'),false);
- assert.deepEqual(buildIntakeSavePayload({...input,canEditConfidential:true}).confidential,confidential);
-});
-test('consulta no puede construir una solicitud de escritura',()=>{
- assert.throws(()=>buildIntakeSavePayload({...input,canEditGeneral:false}),/consulta/i);
-});
 test('apartado confidencial no aparece sin permiso incluso si hay datos en memoria',()=>{
  const html=renderToStaticMarkup(React.createElement(IntakeDocument,baseProps));
  assert.ok(html.includes('Inscripción y contacto'));
@@ -49,8 +35,9 @@ test('administrador tiene controles habilitados para editar y agregar familiares
  assert.ok(field);assert.ok(!field.includes('disabled'));
 });
 
-test('referencia del PDF conserva rótulos sin clasificarlos y solo se muestra con permiso',()=>{
+test('cada concepto del PDF se muestra solo con permiso y la orientación tiene su propia sección',()=>{
  const visible=renderToStaticMarkup(React.createElement(IntakeDocument,{...baseProps,canReadConfidential:true}));
  assert.ok(visible.includes('AJUSTE DE CUENTA'));assert.ok(visible.includes('SECTORIO'));assert.ok(visible.includes('sin interpretación'));
+ assert.match(visible,/<legend>Información personal declarada<\/legend>.*?Orientación sexual declarada/);
  const hidden=renderToStaticMarkup(React.createElement(IntakeDocument,baseProps));assert.ok(!hidden.includes('SECTORIO'));
 });

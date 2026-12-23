@@ -1,6 +1,7 @@
 import {username,ownerUsername,assertUsernameOwner} from '../username';
 import { ensureAuthAccount } from './auth-admin';
 import { saveIntake } from './intakes';
+import { saveRegistration } from './registration';
 import { all, first, stmt, db, fail, admin, writer, branchAccess, auditStmt, text, flag, norm, cedNorm, now, uid, iso, validDate, dateInZone, config, age, type AppUser, type Row } from './core';
 async function record(table: string, id: any) { const r = await first(`SELECT * FROM ${table} WHERE id=?`, [text(id, 'Identificador', true, 100)]); if (!r)
     fail(404, 'Registro no encontrado.'); return r!; }
@@ -11,36 +12,9 @@ export async function setup(i: {
 }, p: Row) { const t = now(), id = uid(); const accessName=ownerUsername(); const u = { id, name: text(p.name || i.displayName, 'Nombre', true, 100), role: 'admin', branch_ids: [], confidential_branch_ids: [] } as AppUser; const statements = [stmt("INSERT INTO settings(id,timezone) VALUES('main','America/Panama')"), stmt('INSERT INTO users(id,email,username,name,role,active,can_export,identity_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', [id, i.email.toLowerCase().trim(), accessName, u.name, 'admin', 1, 1, i.userId, t, t])]; for (const name of ['Central', 'San Miguelito', 'Chorrera', 'Chiriquí'])
     statements.push(stmt('INSERT INTO branches(id,name,normalized_name,created_at,updated_at) VALUES(?,?,?,?,?)', [uid(), name, norm(name), t, t])); statements.push(auditStmt(u, 'setup', 'system', 'main', null, { initialized: true })); await db().batch(statements); return { ok: true, id }; }
 export async function action(u: AppUser, action: string, p: Row) {
+    if(action==='person.save')return saveRegistration(u,p);
     if(action==='intake.save')return saveIntake(u,p);
     const t = now();
-    if (action === 'person.save') {
-        writer(u);
-        const id = p.id ? text(p.id, 'Identificador', true, 100) : uid(), old = p.id ? await record('people', id) : null;
-        const first_name = text(p.first_name, 'Nombre', true, 100), last_name = text(p.last_name, 'Apellido', true, 100), cedula = text(p.cedula, 'Cédula', true, 100), occupation = text(p.occupation, 'Ocupación', true, 200), notes = text(p.notes, 'Observaciones', false, 4000);
-        const normalized = cedNorm(cedula);
-        if (!normalized)
-            fail(400, 'Cédula inválida.');
-        let birth_date = null, declared_age = null, age_declared_at = null;
-        if (p.birth_date) {
-            birth_date = validDate(p.birth_date, 'Fecha de nacimiento');
-            const today = dateInZone(new Date(), (await config()).timezone);
-            if (birth_date > today)
-                fail(400, 'La fecha de nacimiento no puede ser futura.');
-            const computed = age({ birth_date }, (await config()).timezone);
-            if (computed === null || computed > 120)
-                fail(400, 'La edad debe estar entre 0 y 120 años.');
-        }
-        else {
-            if (typeof p.declared_age !== 'number' || !Number.isInteger(p.declared_age) || p.declared_age < 0 || p.declared_age > 120)
-                fail(400, 'La edad debe ser un entero entre 0 y 120.');
-            declared_age = p.declared_age;
-            age_declared_at = old && old.declared_age === declared_age && !old.birth_date ? old.age_declared_at : t;
-        }
-        const fields = { first_name, last_name, cedula, normalized_cedula: normalized, search_text: norm(first_name + ' ' + last_name + ' ' + cedula + ' ' + occupation), birth_date, declared_age, age_declared_at, occupation, notes, updated_at: t };
-        const sql = old ? 'UPDATE people SET ' + Object.keys(fields).map(k => k + '=?').join(',') + ' WHERE id=?' : 'INSERT INTO people(' + ['id', ...Object.keys(fields), 'created_at'].join(',') + ') VALUES(' + ['id', ...Object.keys(fields), 'created_at'].map(() => '?').join(',') + ')';
-        await db().batch([stmt(sql, old ? [...Object.values(fields), id] : [id, ...Object.values(fields), t]), auditStmt(u, old ? 'person.update' : 'person.create', 'people', id, old, { ...old, id, ...fields })]);
-        return { ok: true, id };
-    }
     if (action === 'visit.enter') {
         writer(u);
         const person = await record('people', p.person_id);

@@ -1,3 +1,16 @@
+TRABAJO ACTUAL — REGISTRO COMPLETO Y VISIBILIDAD
+El propietario ya entró, inicializó y creó una persona real. No cambiar contraseñas.
+Corrección autorizada: registro/edición con todos los campos del PDF obligatorios,
+excepción justificada si el dato no existe y sucursal explícitamente obligatoria.
+Además conectar contador Personas registradas y corregir filtro que oculta sin visita.
+Base0884562; spec/plan/progress:02-DOCS/wiki/sdd/*/registro-completo.md.
+DB solo lectura confirmó1persona,1sinvisitas,0fichas,0visitasabiertas.
+No borrar ni completar automáticamente el expediente real. Desarrollo en migracion-amplify.
+Implementador complete_registration_implementation posee código/tests; raíz docs/cloud.
+CUA no pudo acceder al navegador del propietario. UI local aislada y prueba AWS separadas.
+No reabrir las rondas anteriores de contraseña/alias. Nueva tarea registro-completo/T1.
+
+--- Registro de la publicación anterior (estado histórico) ---
 CLAMOR CONECTA — ESTADO 23-12-2026
 
 CLAVE TEMPORAL ACTIVADA Y COMPROBADA

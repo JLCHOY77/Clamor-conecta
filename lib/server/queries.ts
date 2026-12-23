@@ -1,17 +1,27 @@
 import { all, first, config, scope, fail, norm, cedNorm, age, zonedStart, nextDay, dateInZone, type AppUser, type Row } from './core';
 export const visitSelect = `SELECT v.*,p.first_name,p.last_name,p.cedula,p.photo_key,b.name AS branch_name FROM visits v JOIN people p ON p.id=v.person_id JOIN branches b ON b.id=v.branch_id`;
 export const personSelect = `SELECT p.*,CASE WHEN v.id IS NULL THEN 'outside' ELSE 'inside' END AS status,b.name AS current_branch,v.branch_id AS current_branch_id,v.id AS open_visit_id FROM people p LEFT JOIN visits v ON v.person_id=p.id AND v.exit_at IS NULL AND v.voided_at IS NULL LEFT JOIN branches b ON b.id=v.branch_id`;
+function personAssociation(branchCondition:(alias:string)=>{sql:string;args:any[]}) {
+    const visit=branchCondition('history.branch_id'), intake=branchCondition('sheet.branch_id');
+    return {sql:`(EXISTS(SELECT 1 FROM visits history WHERE history.person_id=p.id AND history.voided_at IS NULL AND ${visit.sql}) OR EXISTS(SELECT 1 FROM intakes sheet WHERE sheet.person_id=p.id AND ${intake.sql}))`,
+        args:[...visit.args,...intake.args]};
+}
 export async function filter(u: AppUser, q: URLSearchParams, visits = true) {
     const c = await config();
     const s = visits ? scope(u) : { sql: '1=1', args: [] };
     const cond = [s.sql], args = [...s.args];
-    if(!visits&&u.role==='viewer'){const visible=scope(u,'visible.branch_id');cond.push('EXISTS(SELECT 1 FROM visits visible WHERE visible.person_id=p.id AND visible.voided_at IS NULL AND '+visible.sql+')');args.push(...visible.args);}
+    if(!visits&&u.role==='viewer'){
+        const visible=personAssociation(column=>scope(u,column));
+        cond.push(visible.sql);
+        args.push(...visible.args);
+    }
     const branch = q.get('branch');
     if (branch) {
         if (u.role !== 'admin' && !u.branch_ids.includes(branch))
             fail(403, 'No tienes acceso a esta sucursal.');
-        cond.push(visits ? 'v.branch_id=?' : 'v.branch_id=?');
-        args.push(branch);
+        const selected=visits?{sql:'v.branch_id=?',args:[branch]}:personAssociation(column=>({sql:column+'=?',args:[branch]}));
+        cond.push(selected.sql);
+        args.push(...selected.args);
     }
     const search = q.get('q')?.trim();
     if (search) {
@@ -103,4 +113,6 @@ export async function dashboard(u: AppUser, q: URLSearchParams) { const c = awai
         fail(403, 'No tienes acceso a esta sucursal.');
     cond += ' AND b.id=?';
     args.push(branch);
-} const rows = await all(`SELECT b.id,b.name,SUM(CASE WHEN v.id IS NOT NULL AND v.exit_at IS NULL THEN 1 ELSE 0 END) AS present,SUM(CASE WHEN v.entry_at>=? AND v.entry_at<? THEN 1 ELSE 0 END) AS entries,SUM(CASE WHEN v.exit_at>=? AND v.exit_at<? THEN 1 ELSE 0 END) AS exits FROM branches b LEFT JOIN visits v ON v.branch_id=b.id AND v.voided_at IS NULL WHERE ${cond} GROUP BY b.id ORDER BY b.name`, [start, end, start, end, ...args]); const recent = (await data(u, new URLSearchParams({ view: 'visits', ...(branch ? { branch } : {}), pageSize: '8' }))).rows; const visiblePeople=u.role==='viewer'?scope(u,'visible.branch_id'):null;const peopleCount=visiblePeople?await first('SELECT COUNT(*) AS n FROM people p WHERE EXISTS(SELECT 1 FROM visits visible WHERE visible.person_id=p.id AND visible.voided_at IS NULL AND '+visiblePeople.sql+')',visiblePeople.args):await first('SELECT COUNT(*) AS n FROM people');return { people: peopleCount!.n, present: rows.reduce((s, r) => s + Number(r.present || 0), 0), entries: rows.reduce((s, r) => s + Number(r.entries || 0), 0), exits: rows.reduce((s, r) => s + Number(r.exits || 0), 0), by_branch: rows, recent }; }
+} const rows = await all(`SELECT b.id,b.name,SUM(CASE WHEN v.id IS NOT NULL AND v.exit_at IS NULL THEN 1 ELSE 0 END) AS present,SUM(CASE WHEN v.entry_at>=? AND v.entry_at<? THEN 1 ELSE 0 END) AS entries,SUM(CASE WHEN v.exit_at>=? AND v.exit_at<? THEN 1 ELSE 0 END) AS exits FROM branches b LEFT JOIN visits v ON v.branch_id=b.id AND v.voided_at IS NULL WHERE ${cond} GROUP BY b.id ORDER BY b.name`, [start, end, start, end, ...args]); const recent = (await data(u, new URLSearchParams({ view: 'visits', ...(branch ? { branch } : {}), pageSize: '8' }))).rows; const peopleFilter=await filter(u,new URLSearchParams(),false);
+const peopleCount=await first('SELECT COUNT(*) AS n FROM people p WHERE '+peopleFilter.where,peopleFilter.args);
+return { people: peopleCount!.n, present: rows.reduce((s, r) => s + Number(r.present || 0), 0), entries: rows.reduce((s, r) => s + Number(r.entries || 0), 0), exits: rows.reduce((s, r) => s + Number(r.exits || 0), 0), by_branch: rows, recent }; }

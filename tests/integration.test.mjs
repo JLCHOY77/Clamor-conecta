@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import sharp from 'sharp';
 import {uploadRestore} from '../lib/restore-upload.ts';
+import { createServer } from 'node:http';
+import { Readable } from 'node:stream';
+import { generalFields, privateFields, familyRoles, familyFields, exception, completeGeneral, completeConfidential, registration } from './helpers/registration.mjs';
 import { startTestPostgres } from './helpers/postgres.mjs';
 import ExcelJS from 'exceljs';
 import { PDFDocument } from 'pdf-lib';
@@ -56,7 +59,15 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
     }
     async function json(path,options={},identity=owner){const r=await request(path,options,identity);const data=await r.json();return {status:r.status,data};}
     const action = (action,payload,identity=owner)=>json('/api/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,payload})},identity);
-    async function savePerson(overrides={}){const r=await action('person.save',{first_name:'Ana María',last_name:'Pérez',cedula:'8-123-456',declared_age:32,occupation:'Docente',notes:'Persona ficticia de prueba',...overrides});assert.equal(r.status,200,JSON.stringify(r.data));return r.data.id;}
+    async function savePerson(overrides={},branch=state.branches[0].id){
+      const r=await action('person.save',registration(branch,{notes:'Persona ficticia de prueba',...overrides}));
+      assert.equal(r.status,200,JSON.stringify(r.data));return r.data.id;
+    }
+    async function register(payload,file,identity=owner){
+      const body=new FormData();body.set('payload',JSON.stringify(payload));
+      if(file)body.set('file',file);
+      return json('/api/registration',{method:'POST',body},identity);
+    }
 
     await t.test('AC5: sin identidad no se consultan datos ni se configura el sistema',async()=>{
       assert.equal((await json('/api/state',{},null)).status,401);
@@ -69,6 +80,224 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       assert.equal(state.user.role,'admin');assert.equal(state.user.username,'JLCHOY77');assert.equal(state.branches.length,4);
       assert.deepEqual(state.branches.map(x=>x.name).sort(),['Central','San Miguelito','Chorrera','Chiriquí'].sort());
       assert.ok((await json('/api/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status>=400);
+    });
+    await t.test('registro exige ficha completa aun en las acciones anteriores', async()=>{
+      const basics={branch_id:state.branches[0].id,first_name:'Prueba',last_name:'Incompleta',cedula:'REG-INCOMPLETO',declared_age:25,occupation:'Prueba'};
+      const result=await action('person.save',basics);
+      assert.equal(result.status,400);
+      assert.equal((await json('/api/data?view=people&q=REG-INCOMPLETO')).data.total,0);
+    });
+    await t.test('personas incluye la ficha sin visita y también una visita que terminó',async()=>{
+      const stamp='2022-01-01T12:00:00Z', branch=state.branches[0].id;
+      for (const id of ['reg-intake','reg-exit']) {
+        await DB.prepare('INSERT INTO people(id,first_name,last_name,cedula,normalized_cedula,search_text,declared_age,occupation,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,'Ficticia','Registro',id,id,id,25,'Prueba',stamp,stamp).run();
+      }
+      await DB.prepare("INSERT INTO intakes(id,person_id,branch_id,general_json,created_at,updated_at) VALUES('reg-intake','reg-intake',?,'{}',?,?)").bind(branch,stamp,stamp).run();
+      await DB.prepare("INSERT INTO visits(id,person_id,branch_id,entry_at,exit_at,entry_user,created_at,updated_at) VALUES('reg-exit','reg-exit',?,?,'2022-01-01T13:00:00Z','Prueba',?,?)").bind(branch,stamp,stamp,stamp).run();
+      try {
+        const filtered=(await json('/api/data?view=people&branch='+branch)).data;
+        assert.deepEqual(filtered.rows.map(row=>row.id).filter(id=>id.startsWith('reg-')).sort(),['reg-exit','reg-intake']);
+        assert.equal((await json('/api/data?view=present&branch='+branch)).data.total,0);
+      } finally {
+        await DB.prepare("DELETE FROM intakes WHERE id='reg-intake'").run();
+        await DB.prepare("DELETE FROM visits WHERE id='reg-exit'").run();
+        await DB.prepare("DELETE FROM people WHERE id IN ('reg-intake','reg-exit')").run();
+      }
+    });
+    const legacyId='registro-anterior-sin-movimientos';
+    await DB.prepare("INSERT INTO people(id,first_name,last_name,cedula,normalized_cedula,search_text,declared_age,occupation,created_at,updated_at) VALUES(?,'Histórica','Ficticia','HISTORICA-1','HISTORICA1','historica ficticia',50,'Prueba',?,?)").bind(legacyId,'2022-01-01T12:00:00Z','2022-01-01T12:00:00Z').run();
+    await t.test('navegador: contador, filtros y registro desde Dashboard',{skip:!process.env.CLAMOR_PLAYWRIGHT},async t=>{
+      const {chromium}=await import(process.env.CLAMOR_PLAYWRIGHT);
+      const bundle=await build({stdin:{contents:'import React from "react"; import {createRoot} from "react-dom/client"; import Dashboard from "./app/dashboard"; createRoot(document.getElementById("root")).render(React.createElement(Dashboard));',resolveDir:root},bundle:true,write:false,jsx:'automatic',platform:'browser',define:{'process.env.NODE_ENV':'"production"'}});
+      const browser=await chromium.launch({headless:true,executablePath:process.env.CLAMOR_CHROMIUM});
+      t.after(()=>browser.close());
+      let browserIdentity=owner,lastRegistration;
+      const server=createServer(async (incoming,outgoing)=>{
+        if(incoming.url==='/'){outgoing.setHeader('content-type','text/html');return outgoing.end('<meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/styles.css"><div id="root"></div><script src="/bundle.js"></script>');}
+        if(incoming.url==='/styles.css'){outgoing.setHeader('content-type','text/css');return outgoing.end(await readFile(join(root,'app/globals.css')));}
+        if(incoming.url==='/clamor-en-el-barrio-panama.png'){outgoing.setHeader('content-type','image/png');return outgoing.end(await readFile(join(root,'public/clamor-en-el-barrio-panama.png')));}
+        if(incoming.url==='/bundle.js'){outgoing.setHeader('content-type','text/javascript');return outgoing.end(bundle.outputFiles[0].text);}
+        const request=new Request('http://'+incoming.headers.host+incoming.url,{method:incoming.method,headers:incoming.headers,...(incoming.method==='POST'?{body:Readable.toWeb(incoming),duplex:'half'}:{})});
+        globalThis.__registroTestIdentity=browserIdentity;
+        const submitted=request.method==='POST'&&incoming.url==='/api/registration'?request.clone():null;
+        const result=await handle(request);
+        if(submitted)lastRegistration=await submitted.formData();
+        outgoing.writeHead(result.status,Object.fromEntries(result.headers));
+        outgoing.end(Buffer.from(await result.arrayBuffer()));
+      });
+      await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+      t.after(()=>new Promise(resolve=>server.close(resolve)));
+      const page=await browser.newPage();
+      page.setDefaultTimeout(4000);
+      const open=()=>page.goto('http://127.0.0.1:'+server.address().port);
+      await t.test('la tarjeta se activa con teclado y abre Personas sin el filtro de Inicio',async()=>{
+        await open();
+        await page.getByLabel('Filtrar resumen por sucursal').selectOption(state.branches[0].id);
+        const card=page.getByRole('button',{name:/Personas registradas/});
+        await card.press('Enter');
+        assert.equal(await page.getByLabel('Filtrar por sucursal',{exact:true}).inputValue(),'');
+        await page.getByRole('button',{name:'Ver expediente de Histórica Ficticia',exact:true}).waitFor();
+        await page.getByRole('button',{name:'Inicio',exact:true}).click();
+        await page.getByRole('button',{name:/Personas registradas/}).click();
+        await page.getByRole('heading',{name:'Personas',exact:true}).waitFor();
+        if(process.env.CLAMOR_REG_UI_CAPTURE)await page.screenshot({path:join(process.env.CLAMOR_REG_UI_CAPTURE,'personas.png'),animations:'disabled'});
+      });
+      await t.test('Registrar persona muestra la ficha PDF y exige sucursal',async()=>{
+        await open();
+        await page.getByRole('button',{name:'Personas',exact:true}).click();
+        await page.getByRole('button',{name:'Registrar persona',exact:true}).click();
+        const dialog=page.getByRole('dialog');
+        assert.equal(await dialog.locator('[name=branch_id]').count(),1);
+        assert.equal(await dialog.locator('[name=branch_id]').inputValue(),'');
+        for (const key of generalFields) assert.equal(await dialog.locator('#general-'+key).count(),1,key);
+        for (const key of privateFields) assert.equal(await dialog.locator('#confidential-'+key).count(),1,key);
+        for (const role of familyRoles) {
+          assert.equal(await dialog.locator('[id="family.'+role+'-exception"]').count(),1);
+          for(const key of familyFields) assert.equal(await dialog.locator('[id="family.'+role+'.'+key+'"]').count(),1,key);
+        }
+        const save=dialog.getByRole('button',{name:'Guardar cambios'});
+        if(process.env.CLAMOR_REG_UI_CAPTURE)await page.screenshot({path:join(process.env.CLAMOR_REG_UI_CAPTURE,'registrar.png'),animations:'disabled'});
+        await save.click();
+        assert.equal(await page.evaluate(()=>document.activeElement.name),'branch_id');
+        const [firstBranch,secondBranch]=state.branches;
+        await dialog.locator('[name=branch_id]').selectOption(firstBranch.id);
+        for(const [key,value] of Object.entries({first_name:'Navegador',last_name:'Ficticia',cedula:'REG-BROWSER',occupation:'Prueba',birth_date:'1990-02-02'})){
+          await dialog.locator('[name="'+key+'"]').fill(value);
+        }
+        const large=await sharp(randomBytes(1120*1080*3),{raw:{width:1120,height:1080,channels:3}}).png({compressionLevel:0}).toBuffer();
+        assert.ok(large.length>3*1024*1024&&large.length<5*1024*1024);
+        const photoInput=dialog.locator('#photo-file');
+        await photoInput.setInputFiles({name:'foto-grande.png',mimeType:'image/png',buffer:large});
+        const preview=dialog.getByAltText('Vista previa de la fotografía');
+        await preview.waitFor();
+        const previewUrl=await preview.getAttribute('src');
+        const preparedSize=await preview.evaluate(async image=>(await (await fetch(image.src)).blob()).size);
+        assert.ok(preparedSize>0&&preparedSize<=3*1024*1024,'La foto preparada debe caber dentro del límite de transporte');
+        await photoInput.setInputFiles({name:'no-es-foto.png',mimeType:'image/png',buffer:Buffer.alloc(large.length)});
+        await dialog.getByRole('alert').filter({hasText:'No se pudo leer la fotografía'}).waitFor();
+        assert.equal(await preview.getAttribute('src'),previewUrl);
+        assert.equal(await dialog.locator('[name=cedula]').inputValue(),'REG-BROWSER');
+        await save.click();
+        await dialog.locator('#general-registration_number:focus').waitFor();
+        await dialog.locator('#general-registration_number').fill('NAVEGADOR-1');
+        await dialog.locator('#general-admission_date-exception').selectOption('No dispone');
+        await save.click();
+        await dialog.locator('#general-admission_date-reason:focus').waitFor();
+        await dialog.locator('#general-admission_date-reason').fill('   ');
+        await save.click();
+        assert.equal(await dialog.locator('#general-admission_date-reason').evaluate(input=>input.validity.patternMismatch),true);
+        await dialog.locator('details').evaluateAll(details=>details.forEach(node=>node.open=true));
+        await dialog.locator('#general-education').selectOption('Otros');
+        assert.equal(await dialog.locator('#general-education_other').evaluate(input=>input.required),true);
+        await dialog.locator('#general-education_other').fill('Curso ficticio');
+        await dialog.locator('#general-referral_source').selectOption('TV');
+        assert.equal(await dialog.locator('#general-referral_other').count(),0);
+        await dialog.locator('#general-participant_signature').setInputFiles(join(root,'tests/fixtures/valid.png'));
+        await dialog.getByAltText('Firma del seminarista registrada').waitFor();
+        for(const id of [
+          ...generalFields.filter(key=>!['registration_number','education','referral_source','participant_signature'].includes(key)).map(key=>'general-'+key),
+          ...privateFields.map(key=>'confidential-'+key),...familyRoles.map(role=>'family.'+role),
+        ]){
+          await dialog.locator('[id="'+id+'-exception"]').selectOption('No dispone');
+          await dialog.locator('[id="'+id+'-reason"]').fill('Motivo ficticio de prueba');
+        }
+        await dialog.locator('#general-participant_name-exception').selectOption('');
+        await dialog.getByRole('button',{name:'Completar con datos del expediente'}).first().click();
+        assert.equal(await dialog.locator('#general-participant_name').inputValue(),'Navegador Ficticia');
+        const firstSave=page.waitForResponse(response=>response.url().endsWith('/api/registration')&&response.request().method()==='POST');
+        await save.click();
+        const saved=await firstSave;
+        assert.equal(saved.status(),200,await saved.text());
+        const photo=lastRegistration.get('file');
+        assert.ok(photo.size>0&&photo.size<=3*1024*1024);
+        if(process.env.CLAMOR_REG_UI_CAPTURE)await writeFile(join(process.env.CLAMOR_REG_UI_CAPTURE,'foto-ficticia-preparada.jpg'),Buffer.from(await photo.arrayBuffer()));
+        const {id}=await saved.json();
+        await page.getByRole('button',{name:/Navegador Ficticia.*Ver expediente/}).waitFor();
+        assert.equal((await json('/api/data?view=visits&person='+id)).data.total,0);
+        const intakeQuery=branch=>'/api/intake?person_id='+id+'&branch_id='+branch;
+        const snapshot=(await json(intakeQuery(firstBranch.id))).data;
+        assert.equal(snapshot.general.education_other,'Curso ficticio');
+        assert.equal(snapshot.general.exceptions.email.reason,'Motivo ficticio de prueba');
+        assert.equal((await request('/api/photo/'+id)).status,200);
+        assert.match(snapshot.general.participant_signature,/^data:image\/png;base64,/);
+        const alternate=registration(secondBranch.id,{id,first_name:'Navegador',last_name:'Ficticia',cedula:'REG-BROWSER',occupation:'Prueba',birth_date:'1990-02-02'});
+        alternate.general.registration_number='NAVEGADOR-2';
+        delete alternate.general.exceptions.photo;
+        assert.equal((await action('person.save',alternate)).status,200);
+        await page.getByRole('button',{name:'Editar expediente de Navegador Ficticia'}).click();
+        const branchControl=dialog.locator('[name=branch_id]');
+        let release,finish;
+        const delayed=new Promise(resolve=>{release=resolve;});
+        const responseDelivered=new Promise(resolve=>{finish=resolve;});
+        await page.route('**/api/intake?*',async route=>{
+          if(new URL(route.request().url()).searchParams.get('branch_id')!==firstBranch.id)return route.continue();
+          await delayed;
+          try {await route.continue();} catch {} finally {finish();}
+        });
+        const pending=page.waitForRequest(req=>req.url().includes('branch_id='+firstBranch.id)&&req.url().includes('/api/intake?'));
+        await branchControl.selectOption(firstBranch.id);await pending;
+        await branchControl.selectOption(secondBranch.id);
+        await dialog.locator('#general-registration_number').waitFor({state:'attached'});
+        release();await responseDelivered;
+        await dialog.locator('summary',{hasText:'Inscripción y contacto'}).click();
+        assert.equal(await dialog.locator('#general-registration_number').inputValue(),'NAVEGADOR-2');
+        await dialog.locator('#general-registration_number').fill('NAVEGADOR-2-EDITADA');
+        const edit=page.waitForResponse(response=>response.url().endsWith('/api/registration'));
+        await save.click();
+        assert.equal((await edit).status(),200);
+        assert.equal((await json(intakeQuery(secondBranch.id))).data.general.registration_number,'NAVEGADOR-2-EDITADA');
+        assert.deepEqual((await json(intakeQuery(firstBranch.id))).data.general,snapshot.general);
+        {
+          await page.setViewportSize({width:390,height:844});
+          await page.getByRole('button',{name:'Editar expediente de Navegador Ficticia'}).click();
+          await dialog.locator('[name=branch_id]').selectOption(secondBranch.id);
+          await dialog.locator('#general-registration_number').waitFor({state:'attached'});
+          const mobile=await dialog.evaluate(element=>{
+            element.scrollTop=100;
+            const button=element.querySelector('button[type=submit]').getBoundingClientRect();
+            const state={opacity:getComputedStyle(element).backgroundColor,scrolls:element.scrollTop>0,footerVisible:button.bottom<=window.innerHeight};
+            element.scrollTop=0;
+            return state;
+          });
+          assert.equal(mobile.opacity,'rgb(255, 255, 255)');
+          assert.equal(mobile.scrolls,true);
+          assert.equal(mobile.footerVisible,true);
+          if(process.env.CLAMOR_REG_UI_CAPTURE)await page.screenshot({path:join(process.env.CLAMOR_REG_UI_CAPTURE,'editar-movil.png'),animations:'disabled'});
+          await dialog.getByRole('button',{name:'Cerrar ventana'}).click();
+          await page.setViewportSize({width:1280,height:800});
+        }
+      });
+      await t.test('operador autorizado edita generales sin enviar confidenciales',async()=>{
+        const branch=state.branches[0].id;
+        const actor={userId:'test-account-browser-op@example.test',email:'browser-op@example.test',displayName:'Operador navegador',emailVerified:true};
+        const grant=await action('user.save',{email:actor.email,username:'Operador_Browser',name:actor.displayName,role:'operator',active:1,branch_ids:[branch],confidential_branch_ids:[branch]});
+        assert.equal(grant.status,200);
+        const {data:{id}}=await action('person.save',registration(branch,{first_name:'Prueba',last_name:'Operador',cedula:'REG-BROWSER-OP',confidential:completeConfidential({pending_debt:'Privado de prueba'})}));
+        assert.ok(id);
+        const query='/api/intake?person_id='+id+'&branch_id='+branch;
+        const before=(await json(query,{},actor)).data.confidential;
+        assert.equal(before.pending_debt,'Privado de prueba');
+        browserIdentity=actor;
+        try {
+          await open();
+          await page.getByRole('button',{name:'Personas',exact:true}).click();
+          await page.getByRole('button',{name:'Editar expediente de Prueba Operador'}).click();
+          const dialog=page.getByRole('dialog');
+          await dialog.locator('[name=branch_id]').selectOption(branch);
+          await dialog.locator('summary',{hasText:'Inscripción y contacto'}).click();
+          assert.equal(await dialog.locator('#confidential-pending_debt').count(),0);
+          await dialog.locator('#general-registration_number').fill('OP-EDITADA');
+          const sent=page.waitForResponse(res=>res.url().endsWith('/api/registration'));
+          await dialog.getByRole('button',{name:'Guardar cambios'}).click();
+          const response=await sent;
+          assert.equal(response.status(),200);
+          assert.equal(Object.hasOwn(JSON.parse(lastRegistration.get('payload')),'confidential'),false);
+          await page.getByRole('button',{name:'Editar expediente de Prueba Operador'}).waitFor();
+        } finally {browserIdentity=owner;}
+        const after=(await json(query)).data;
+        assert.equal(after.general.registration_number,'OP-EDITADA');
+        assert.deepEqual(after.confidential,before);
+      });
     });
     await t.test('AC5/9: invitación obligatoria y rechazo de origen ajeno',async()=>{
       assert.equal((await json('/api/state',{}, {...viewer,email:'unknown@example.test'})).status,403);
@@ -90,13 +319,13 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
     });
     await t.test('AC1: expediente válido y cédula normalizada única',async()=>{
       person=await savePerson();assert.ok(person);
-      assert.equal((await action('person.save',{first_name:'Otra',last_name:'Persona',cedula:'8 123456',declared_age:20,occupation:'Prueba'})).status,409);
+      assert.equal((await action('person.save',registration(state.branches[0].id,{first_name:'Otra',last_name:'Persona',cedula:'8 123456',declared_age:20,occupation:'Prueba'}))).status,409);
       const listed=await json('/api/data?view=people&q=ana%20maria');assert.equal(listed.status,200);assert.ok(listed.data.rows.some(p=>p.id===person));
       const accent=await json('/api/data?view=people&q=perez');assert.ok(accent.data.rows.some(p=>p.id===person));
     });
     await t.test('AC1: edades y datos inválidos se rechazan',async()=>{
       for(const changes of [{first_name:'  '},{declared_age:-1},{declared_age:121},{declared_age:2.5},{birth_date:'2999-01-01',declared_age:null}]){
-        const r=await action('person.save',{first_name:'Prueba',last_name:'Inválida',cedula:'INV-'+JSON.stringify(changes),occupation:'Prueba',declared_age:20,...changes});assert.equal(r.status,400,JSON.stringify(r));
+        const r=await action('person.save',registration(state.branches[0].id,{first_name:'Prueba',last_name:'Inválida',cedula:'INV-'+JSON.stringify(changes),occupation:'Prueba',declared_age:20,...changes}));assert.equal(r.status,400,JSON.stringify(r));
       }
       second=await savePerson({cedula:'0-1-2',first_name:'Bebé',declared_age:0});
       const p=(await json('/api/data?view=people&person='+second)).data.rows[0];assert.equal(p.age,0);
@@ -148,6 +377,72 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       assert.equal((await action('user.save',{id:viewerId,email:viewer.email,name:'Consulta',role:'viewer',active:0,can_export:0,branch_ids:[state.branches[0].id]})).status,200);
       assert.equal((await json('/api/state',{},viewer)).status,403);
     });
+    await t.test('registro multipart rechaza sucursal, omisiones, cruces de permiso e imágenes inválidas sin escribir',async()=>{
+      const branch=state.branches[0].id;
+      const fresh=()=>registration(branch,{cedula:'REG-ERROR'});
+      const inactive=await action('branch.save',{name:'Inactiva registro',active:0});
+      assert.equal(inactive.status,200);
+      const before=(await json('/api/data?view=people')).data.total;
+      for(const [value,status] of [['',400],['no-existe',404],[inactive.data.id,400]]){
+        assert.equal((await register({...fresh(),branch_id:value})).status,status);
+      }
+      const {confidential:_,...publicPayload}=fresh();
+      assert.equal((await register({...publicPayload,branch_id:state.branches[1].id},null,operator)).status,403);
+      assert.equal((await register(fresh(),null,operator)).status,403);
+      for(const change of [
+        data=>delete data.general.exceptions.email,
+        data=>data.general.exceptions.email=exception('  '),
+        data=>data.general.exceptions.sexual_orientation=exception(),
+        data=>data.confidential.exceptions.hiv_other=exception('  '),
+        data=>data.general.email='contradictorio@example.test',
+        data=>data.general.participant_signature='data:image/png;base64,AAAA',
+        data=>delete data.confidential,
+      ]){
+        const payload=fresh();change(payload);
+        assert.equal((await register(payload)).status,400);
+      }
+      assert.equal((await register({...fresh(),notes:'a'.repeat(1024*1024)})).status,413);
+      const invalid=fresh();delete invalid.general.exceptions.photo;
+      assert.equal((await register(invalid,new File(['contenido inválido'],'foto.png',{type:'image/png'}))).status,400);
+      assert.equal((await register(invalid,new File([Buffer.alloc(5*1024*1024+1)],'grande.png',{type:'image/png'}))).status,400);
+      assert.equal((await json('/api/data?view=people')).data.total,before);
+      assert.equal((await json('/api/dashboard')).data.people,before);
+    });
+    await t.test('ficha sin visita aparece a consulta autorizada y nunca expone antecedentes',async()=>{
+      const grant={id:viewerId,email:viewer.email,name:'Consulta',username:'Consulta_1',role:'viewer',active:1,branch_ids:[state.branches[0].id]};
+      assert.equal((await action('user.save',grant)).status,200);
+      try{
+        const {confidential:_,...payload}=registration(state.branches[0].id,{cedula:'REG-SCOPED'});
+        const before=(await json('/api/dashboard',{},viewer)).data.people;
+        const result=await register(payload,null,operator);
+        assert.equal(result.status,200,JSON.stringify(result.data));
+        const id=result.data.id,query='/api/intake?person_id='+id+'&branch_id='+payload.branch_id;
+        assert.equal((await json('/api/dashboard',{},viewer)).data.people,before+1);
+        assert.equal((await json('/api/data?view=people&person='+id+'&branch='+payload.branch_id,{},viewer)).data.total,1);
+        assert.equal((await json('/api/data?view=people&person='+legacyId,{},viewer)).data.total,0);
+        assert.equal((await json('/api/data?view=present&person='+id)).data.total,0);
+        assert.equal((await json(query,{},viewer)).data.confidential,null);
+        assert.deepEqual((await json(query)).data.confidential,{});
+      }finally{await action('user.save',{...grant,active:0});}
+    });
+    await t.test('si falla la foto en PostgreSQL se revierten persona, ficha y auditoría; una cédula concurrente queda única',async()=>{
+      const payload=registration(state.branches[0].id,{cedula:'REG-ATOMIC'});
+      delete payload.general.exceptions.photo;
+      const photo=new File([await readFile(join(root,'tests/fixtures/valid.png'))],'foto.png',{type:'image/png'});
+      const counts=async()=>JSON.stringify(await DB.prepare('SELECT (SELECT count(*) FROM people) AS people,(SELECT count(*) FROM intakes) AS intakes,(SELECT count(*) FROM photos) AS photos,(SELECT count(*) FROM audit) AS audit').first());
+      const before=await counts();
+      await DB.prepare('ALTER TABLE photos ADD CONSTRAINT test_registration_photo CHECK (size < 0) NOT VALID').run();
+      try{
+        assert.equal((await register(payload,photo)).status,500);
+        assert.equal(await counts(),before);
+      }finally{await DB.prepare('ALTER TABLE photos DROP CONSTRAINT test_registration_photo').run();}
+      const results=await Promise.all([register(payload,photo),register(payload,photo)]);
+      assert.deepEqual(results.map(result=>result.status).sort(),[200,409]);
+      const [{id}]=(await json('/api/data?view=people&q=REG-ATOMIC')).data.rows;
+      assert.equal((await json('/api/data?view=people&q=REG-ATOMIC')).data.total,1);
+      assert.equal((await request('/api/photo/'+id)).headers.get('cache-control'),'private, no-store');
+      assert.equal((await json('/api/data?view=visits&person='+id)).data.total,0);
+    });
     await t.test('AC9: fotos privadas, contenido real y vista posterior',async()=>{
       assert.equal((await request('/api/photo/'+person,{},null)).status,401);
       const bad=new FormData();bad.set('file',new File(['no es una imagen'],'foto.png',{type:'image/png'}));
@@ -179,7 +474,7 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
     }
     await t.test('AC1/2: edición de expediente y edad por cumpleaños real',async()=>{
       const p=await savePerson({cedula:'EDIT-1',first_name:'Nombre original'});
-      const updated=await action('person.save',{id:p,first_name:'Nombre editado',last_name:'Verificada',cedula:'EDIT-1',occupation:'Analista',birth_date:'2000-12-31',notes:'Cambio conservado'});assert.equal(updated.status,200);
+      const updated=await action('person.save',registration(state.branches[0].id,{id:p,first_name:'Nombre editado',last_name:'Verificada',cedula:'EDIT-1',occupation:'Analista',birth_date:'2000-12-31',notes:'Cambio conservado'}));assert.equal(updated.status,200);
       const record=(await json('/api/data?view=people&person='+p)).data.rows[0];
       const localToday=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Panama',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       const expected=Number(localToday.slice(0,4))-2000-(localToday.slice(5)<'12-31'?1:0);
@@ -203,7 +498,7 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
     let scopedViewerId,confidential,restrictedPerson;
     await t.test('AC5/9 A: visita histórica autorizada no revela presencia actual de otra sucursal',async()=>{
       const r=await action('user.save',{email:scopedViewer.email,username:'Consulta_2',name:scopedViewer.displayName,role:'viewer',active:1,can_export:1,branch_ids:[state.branches[0].id]});assert.equal(r.status,200);scopedViewerId=r.data.id;
-      confidential=await savePerson({cedula:'SCOPE-1',first_name:'Confidencial'});
+      confidential=await savePerson({cedula:'SCOPE-1',first_name:'Confidencial'},state.branches[1].id);
       await closedVisit(confidential,state.branches[0].id,'2020-02-01T15:00:00.000Z','2020-02-01T16:00:00.000Z');
       await closedVisit(confidential,state.branches[1].id,'2020-02-02T15:00:00.000Z',null);
       const visible=(await json('/api/data?view=people&person='+confidential,{},scopedViewer)).data.rows;assert.equal(visible.length,1);
@@ -215,7 +510,7 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       assert.equal(exported.rows[0][exported.headers.indexOf('Estado')],'Fuera');assert.ok(!exported.rows.flat().includes(state.branches[1].name));
     });
     await t.test('AC5/9: consulta no accede a expediente ni foto exclusivamente ajenos',async()=>{
-      restrictedPerson=await savePerson({cedula:'SECRET-1',first_name:'Solo otra sucursal'});
+      restrictedPerson=await savePerson({cedula:'SECRET-1',first_name:'Solo otra sucursal'},state.branches[1].id);
       await closedVisit(restrictedPerson,state.branches[1].id,'2020-03-01T15:00:00.000Z','2020-03-01T16:00:00.000Z');
       const file=new FormData();file.set('file',new File([await readFile(join(root,'tests/fixtures/valid.png'))],'photo.png',{type:'image/png'}));assert.equal((await request('/api/photo/'+restrictedPerson,{method:'POST',body:file})).status,200);
       assert.equal((await json('/api/data?view=people&person='+restrictedPerson,{},scopedViewer)).data.total,0);
@@ -231,10 +526,16 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
     await t.test('AC6: autoría no conserva acceso a foto tras revocación',async()=>{
       const grant={id:scopedViewerId,email:scopedViewer.email,name:scopedViewer.displayName,role:'operator',active:1,can_export:0,branch_ids:[state.branches[0].id]};
       assert.equal((await action('user.save',grant)).status,200);
-      const created=await action('person.save',{first_name:'Autoría',last_name:'Prueba',cedula:'PHOTO-REVOKE',declared_age:30,occupation:'Prueba'},scopedViewer);assert.equal(created.status,200);
+      const {confidential:_,...payload}=registration(state.branches[0].id,{first_name:'Autoría',last_name:'Prueba',cedula:'PHOTO-REVOKE',declared_age:30,occupation:'Prueba'});
+      const created=await action('person.save',payload,scopedViewer);assert.equal(created.status,200);
+      // Simulate a legacy person created before the mandatory branch intake.
+      await DB.prepare('DELETE FROM intakes WHERE person_id=?').bind(created.data.id).run();
       const form=new FormData();form.set('file',new File([await readFile(join(root,'tests/fixtures/valid.png'))],'photo.png',{type:'image/png'}));
       assert.equal((await request('/api/photo/'+created.data.id,{method:'POST',body:form},scopedViewer)).status,200);
-      assert.equal((await action('intake.save',{person_id:created.data.id,branch_id:state.branches[0].id,general:{}},scopedViewer)).status,200);
+      const partial={person_id:created.data.id,branch_id:state.branches[0].id,general:{}};
+      assert.equal((await action('intake.save',partial,scopedViewer)).status,400);
+      delete payload.general.exceptions.photo;
+      assert.equal((await action('intake.save',{...partial,general:payload.general},scopedViewer)).status,200);
       assert.equal((await action('user.save',{...grant,branch_ids:[state.branches[1].id]})).status,200);
       assert.equal((await request('/api/photo/'+created.data.id,{},scopedViewer)).status,403,'Una ficha en la sucursal anterior limita el acceso aunque no haya visitas');
       assert.equal((await action('user.save',{...grant,role:'viewer',branch_ids:[]})).status,200);
@@ -325,10 +626,12 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
     });
     let expectedIntake;
     await t.test('AC3/4/7: ficha HTTP conserva cinco firmas y confidencial por sucursal',async()=>{
-      const general={nationality:'Panameña',family_contacts:[{relationship:'Madre',name:'Familiar ficticio',phone:'60000000',age:'60',email:'family@example.test',occupation:'Docente'}]};
-      for(const key of ['participant_signature','director_signature','commitment_signature','guardian_signature','representative_signature']){const bytes=await sharp(randomBytes(200*100*3),{raw:{width:200,height:100,channels:3}}).png().toBuffer();assert.ok(bytes.length<61440);general[key]='data:image/png;base64,'+bytes.toString('base64');}
+      const fields={nationality:'Panameña',family_contacts:[{relationship:'Madre',name:'Familiar ficticio',phone:'60000000',age:'60',email:'family@example.test',occupation:'Docente'}]};
+      for(const key of ['participant_signature','director_signature','commitment_signature','guardian_signature','representative_signature']){const bytes=await sharp(randomBytes(200*100*3),{raw:{width:200,height:100,channels:3}}).png().toBuffer();assert.ok(bytes.length<61440);fields[key]='data:image/png;base64,'+bytes.toString('base64');}
+      const general=completeGeneral(fields);
+      delete general.exceptions.occupation;delete general.exceptions.photo;
       const query='/api/intake?person_id='+person+'&branch_id='+state.branches[0].id;
-      const payload={person_id:person,branch_id:state.branches[0].id,general,confidential:{medical_allergies:'CONFIDENTIAL-ROUNDTRIP',pending_causes:'Nota voluntaria'}};
+      const payload={person_id:person,branch_id:state.branches[0].id,general,confidential:completeConfidential({medical_allergies:'CONFIDENTIAL-ROUNDTRIP',pending_causes:'Nota voluntaria',sexual_orientation:'DECLARACIÓN DE PRUEBA'})};
       const saved=await action('intake.save',payload);assert.equal(saved.status,200,JSON.stringify(saved.data));
       expectedIntake=(await json(query)).data;assert.deepEqual(expectedIntake.general,general);assert.ok(JSON.stringify(expectedIntake.general).length>400000);
       assert.equal((await json(query,{},operator)).data.confidential.medical_allergies,'CONFIDENTIAL-ROUNDTRIP');
@@ -357,6 +660,9 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       assert.equal((await request('/api/backup',{},operator)).status,403);
       const beforePrepare=(await json('/api/state')).data.last_backup;
       const prepare=await action('backup.create',{});assert.equal(prepare.status,200);assert.equal(prepare.data.requires_download,true);assert.equal(prepare.data.download_url,'/api/backup');assert.equal((await json('/api/state')).data.last_backup,beforePrepare,'Preparar descarga no acredita una copia generada');
+      const stamp='2022-01-01T12:00:00Z';
+      await DB.prepare("INSERT INTO intakes(id,person_id,branch_id,general_json,created_at,updated_at) VALUES('legacy-sheet',?,?,?,?,?)").bind(legacyId,state.branches[0].id,JSON.stringify({nationality:'Dato anterior'}),stamp,stamp).run();
+      await DB.prepare("INSERT INTO intake_confidential(intake_id,data_json,updated_at) VALUES('legacy-sheet',?,?)").bind(JSON.stringify({conduct_notes:'Texto histórico',pending_causes:'Nota anterior'}),stamp).run();
       const response=await request('/api/backup');assert.equal(response.status,200);const backup=await response.json();downloadedBackup=backup;verifyBackup(backup);
       const text=JSON.stringify(backup);assert.ok(text.includes('8-123-456'));assert.ok(text.includes('image/png')||text.includes('photos')||text.includes('files'));
       const updated=(await json('/api/state')).data;assert.ok(updated.last_backup);
@@ -383,6 +689,9 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       assert.equal((await json('/api/data?view=people')).data.total,0,'La restauración rechazada debe revertir sus filas');
       await uploadRestore(new File([new Uint8Array([239,187,191]),JSON.stringify(downloadedBackup)],'respaldo.json',{type:'application/json'}),'Restauración comprobada en entorno temporal',(url,options)=>request(url,options));
       assert.equal((await json('/api/data?view=people')).data.total,downloadedBackup.data.people.length);
+      const legacy=(await json('/api/intake?person_id='+legacyId+'&branch_id='+state.branches[0].id)).data;
+      assert.equal(legacy.general.nationality,'Dato anterior');
+      assert.equal(legacy.confidential.conduct_notes,'Texto histórico');
       const restoredIntake=(await json('/api/intake?person_id='+person+'&branch_id='+state.branches[0].id)).data;assert.deepEqual(restoredIntake.general,expectedIntake.general);assert.deepEqual(restoredIntake.confidential,expectedIntake.confidential);
       const restoredPhoto=downloadedBackup.photos.find(photo=>photo.person_id===person);assert.ok(restoredPhoto);assert.deepEqual(Buffer.from(await (await request('/api/photo/'+person)).arrayBuffer()),Buffer.from(restoredPhoto.base64,'base64'));
       for(const original of downloadedBackup.data.visits){const row=await restoreDB.prepare('SELECT * FROM visits WHERE id=?').bind(original.id).first();assert.equal(row.entry_at,new Date(original.entry_at).toISOString());assert.equal(row.exit_at,original.exit_at?new Date(original.exit_at).toISOString():null);assert.equal(row.entry_notes,original.entry_notes);for(const responsible of ['entry_user','exit_user','void_user'])assert.equal(row[responsible],original[responsible]);}

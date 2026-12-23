@@ -1,14 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateGeneral,validateConfidential} from '../lib/intake-validation.ts';
+import {validateGeneral,validateConfidential,requireGeneral,requireConfidential} from '../lib/intake-validation.ts';
+import {generalFields,privateFields,familyRoles,exception,completeGeneral,completeConfidential} from './helpers/registration.mjs';
 test('general preserves allowed PDF fields and repeatable family contacts',async()=>{
  const input={email:' ana@example.test ',nationality:'Panameña',family_contacts:[{relationship:'Madre',name:'María',phone:'123',age:'65',email:'',occupation:'Docente'}]};
  const result=await validateGeneral(input);assert.equal(result.email,'ana@example.test');assert.equal(result.family_contacts[0].name,'María');
 });
 test('rejects unknown/confidential injected into general, bad dates and signatures',async()=>{
- for(const value of [{hiv_other:'private'},{role:'admin'},{admission_date:'2026-02-31'},{family_contacts:Array.from({length:11},()=>({}))},{participant_signature:'data:image/svg+xml,<svg/>'},{email:'invalid'},{family_contacts:[{age:'-1'}]}])await assert.rejects(validateGeneral(value),e=>e.status===400);
+ for(const value of [{hiv_other:'private'},{role:'admin'},{admission_date:'2026-02-31'},{family_contacts:Array.from({length:16},()=>({}))},{participant_signature:'data:image/svg+xml,<svg/>'},{email:'invalid'},{family_contacts:[{age:'-1'}]}])await assert.rejects(validateGeneral(value),e=>e.status===400);
 });
 test('confidential keys and limits are explicit; no type coercion',()=>{
  assert.equal(validateConfidential({medical_allergies:' Penicilina '}).medical_allergies,'Penicilina');
  for(const value of [{admin:true},{tbc:[]},{hiv_other:'a'.repeat(4001)},null,[]])assert.throws(()=>validateConfidential(value),e=>e.status===400);
+});
+
+test('every PDF concept requires an answer or a justified exception in its own scope',async()=>{
+ const basics={occupation:'Oficio ficticio',birth_date:'2000-07-15',photo:true};
+ const general=completeGeneral();
+ for(const key of Object.keys(basics))delete general.exceptions[key];
+ requireGeneral(await validateGeneral(general),basics);
+ for(const key of [...generalFields,...familyRoles.map(role=>'family.'+role)]){
+  const incomplete=structuredClone(general);delete incomplete.exceptions[key];
+  const shaped=await validateGeneral(incomplete);
+  assert.throws(()=>requireGeneral(shaped,basics),/completa este dato/i,key);
+ }
+ const confidential=completeConfidential();
+ requireConfidential(validateConfidential(confidential));
+ for(const key of privateFields){
+  const incomplete=structuredClone(confidential);delete incomplete.exceptions[key];
+  assert.throws(()=>requireConfidential(validateConfidential(incomplete)),/completa este dato/i,key);
+ }
+ delete general.exceptions.education;
+ const studies={...general,education:'Otros'};
+ assert.throws(()=>requireGeneral(studies,basics),/Detalle de estudios/);
+ requireGeneral(await validateGeneral({...studies,exceptions:{...studies.exceptions,education_other:exception()}}),basics);
+});
+
+test('familiar histórico con parentesco equivalente admite excepciones individuales y conserva extras',async()=>{
+ const family_contacts=familyRoles.map(role=>({relationship:role,name:'Prueba',phone:'65000000',age:'30',email:'family@example.test',occupation:'Prueba'}));
+ family_contacts[2].relationship='Esposa';
+ const general=completeGeneral({family_contacts:[...family_contacts,...Array(10).fill({relationship:'Tía',name:'Adicional'})]});
+ delete general.exceptions['family.Cónyuge'];
+ const shaped=await validateGeneral(general);
+ assert.equal(shaped.family_contacts.length,15);
+ requireGeneral(shaped,{occupation:null,birth_date:null,photo:null});
+ shaped.family_contacts[2].email='';
+ assert.throws(()=>requireGeneral(shaped,{occupation:null,birth_date:null,photo:null}),/Cónyuge · Correo/);
 });

@@ -12,7 +12,7 @@ const tables = ['users', 'branches', 'user_branches', 'people', 'visits', 'audit
 type TableName = typeof tables[number];
 type BackupData = Record<TableName, Row[]>;
 
-async function boundedForm(req: Request, limit: number): Promise<FormData> {
+export async function boundedForm(req: Request, limit: number): Promise<FormData> {
   const declared = Number(req.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > limit) fail(413, 'El archivo supera el tamaño permitido.');
   if (!req.body) fail(400, 'Falta el archivo.');
@@ -51,21 +51,30 @@ export async function photo(req: Request, u: AppUser, id: string) {
   const form = await boundedForm(req, MAX_PHOTO_INPUT + 1024 * 1024);
   const file = form.get('file');
   if (!(file instanceof File)) fail(400, 'Selecciona una fotografía.');
+  const processed = await preparePhoto(file);
+  await withTransaction(async () => {
+    const person = await first('SELECT id,photo_key FROM people WHERE id=? FOR UPDATE', [id]);
+    if (!person) fail(404, 'Persona no encontrada.');
+    await storePhoto(u, id, person.photo_key, processed);
+  });
+  return Response.json({ ok: true });
+}
+
+export async function preparePhoto(file:File) {
   if (file.size > MAX_PHOTO_INPUT || file.size === 0) fail(400, 'La fotografía debe pesar entre 1 byte y 5 MB.');
   let processed: Awaited<ReturnType<typeof processPhoto>>;
   try { processed = await processPhoto(new Uint8Array(await file.arrayBuffer())); }
   catch (error) { fail(400, error instanceof Error ? error.message : 'Fotografía inválida.'); }
-  await withTransaction(async () => {
-    const person = await first('SELECT id,photo_key FROM people WHERE id=? FOR UPDATE', [id]);
-    if (!person) fail(404, 'Persona no encontrada.');
-    const key = uid(), timestamp = now();
-    await db().batch([
-      stmt('INSERT INTO photos(id,person_id,content,content_type,size,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(person_id) DO UPDATE SET id=EXCLUDED.id,content=EXCLUDED.content,content_type=EXCLUDED.content_type,size=EXCLUDED.size,updated_at=EXCLUDED.updated_at', [key, id, processed.bytes, processed.contentType, processed.bytes.length, timestamp]),
-      stmt('UPDATE people SET photo_key=?,updated_at=? WHERE id=?', [key, timestamp, id]),
-      auditStmt(u, 'person.photo', 'people', id, { photo_key: person.photo_key }, { photo_key: key, size: processed.bytes.length, content_type: processed.contentType }),
-    ]);
-  });
-  return Response.json({ ok: true });
+  return processed;
+}
+
+export async function storePhoto(u:AppUser,id:string,oldPhoto:string|null,processed:Awaited<ReturnType<typeof preparePhoto>>) {
+  const key = uid(), timestamp = now();
+  await db().batch([
+    stmt('INSERT INTO photos(id,person_id,content,content_type,size,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(person_id) DO UPDATE SET id=EXCLUDED.id,content=EXCLUDED.content,content_type=EXCLUDED.content_type,size=EXCLUDED.size,updated_at=EXCLUDED.updated_at', [key, id, processed.bytes, processed.contentType, processed.bytes.length, timestamp]),
+    stmt('UPDATE people SET photo_key=?,updated_at=? WHERE id=?', [key, timestamp, id]),
+    auditStmt(u, 'person.photo', 'people', id, { photo_key: oldPhoto }, { photo_key: key, size: processed.bytes.length, content_type: processed.contentType }),
+  ]);
 }
 
 async function digest(bytes: Uint8Array): Promise<string> {
@@ -183,7 +192,7 @@ async function validateBackup(value: unknown) {
     string(row.first_name, 'Nombre', 100, true); string(row.last_name, 'Apellido', 100, true);
     const cedula = cedNorm(string(row.cedula, 'Cédula', 100, true));
     if (!cedula || cedulas.has(cedula)) fail(400, 'Cédula vacía o duplicada en el respaldo.');
-    cedulas.add(cedula); string(row.occupation, 'Ocupación', 200, true); string(row.notes, 'Observaciones', 4000);
+    cedulas.add(cedula); if(typeof row.occupation!=='string')fail(400,'Ocupación inválida en el respaldo.'); string(row.occupation, 'Ocupación', 200); string(row.notes, 'Observaciones', 4000);
     if (row.birth_date) {
       const born = validDate(row.birth_date);
       if (born > new Date().toISOString().slice(0,10) || Number(born.slice(0,4)) < new Date().getUTCFullYear()-121) fail(400, 'Nacimiento inválido en el respaldo.');
@@ -213,7 +222,7 @@ async function validateBackup(value: unknown) {
   }
   for (const row of data.intake_confidential) {
     if (!ids.intakes.has(row.intake_id)) fail(400,'Antecedentes con referencia inválida.');
-    row.data_json = JSON.stringify(validateConfidential(jsonField(row.data_json,'Antecedentes',100000)));
+    row.data_json = JSON.stringify(validateConfidential(jsonField(row.data_json,'Antecedentes',1048576)));
     date(row.updated_at,'Actualización');
   }
   for (const row of data.audit) {

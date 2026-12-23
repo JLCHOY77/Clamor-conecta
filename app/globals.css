@@ -44,3 +44,14 @@
 @media(max-width:1200px){.brand .brand-copy>strong{font-size:21px}.brand-logo{height:119px}}
 @media(max-width:760px){.sidebar .brand{margin-bottom:22px}.brand-logo{height:122px}.brand .brand-copy>strong{font-size:24px}.auth-logo{width:164px;height:131px}.auth-card h1{font-size:27px}.sidebar-bottom{padding-top:20px}.page-footer{gap:12px;flex-wrap:wrap}.brand>.icon-btn{color:#7f2631!important}}
 .quick-icon{background:#f8dfe4;color:#a7253c}.avatar{background:#f7e9ed;color:#a03049}
+
+button.stat-card{text-align:left;cursor:pointer}
+button.stat-card:hover{border-color:var(--teal)}
+.intake-section{margin:0 0 14px;padding:16px}
+.intake-section summary{cursor:pointer;font-weight:700;padding:4px 0 12px}
+.intake-section .info-box,.intake-section>p{margin-bottom:12px}
+.intake-contact{border:1px solid #ddd;border-radius:8px;margin:12px 0;padding:12px;min-width:0}
+.intake-exception{display:grid;gap:5px;margin:4px 0 8px}
+.intake-exception select{font-size:.85rem}
+.registration-document{margin-top:18px}
+.registration-document>p{margin-bottom:10px}

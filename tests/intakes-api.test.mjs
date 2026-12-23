@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {startTestPostgres} from './helpers/postgres.mjs';
 import {getIntake,saveIntake} from '../lib/server/intakes.ts';
-import {user} from '../lib/server/core.ts';
+import {completeGeneral,completeConfidential} from './helpers/registration.mjs';
 test('fichas por sucursal: consulta confidencial explícita, escritura admin y revocación',async t=>{
  const local=await startTestPostgres();t.after(()=>local.stop());const {pool}=local;
  const now=new Date().toISOString();
@@ -12,9 +12,10 @@ test('fichas por sucursal: consulta confidencial explícita, escritura admin y r
  const adm={id:'admin',name:'Admin',role:'admin',active:1,branch_ids:[],confidential_branch_ids:[]};
  const op={id:'op',name:'Op',role:'operator',active:1,branch_ids:['central'],confidential_branch_ids:['central']};
  const viewer={id:'viewer',name:'Viewer',role:'viewer',active:1,branch_ids:['central'],confidential_branch_ids:[]};
+ const makeGeneral=nationality=>{const result=completeGeneral({nationality});delete result.exceptions.occupation;return result;};
  const query=(branch='central')=>new URLSearchParams({person_id:'person',branch_id:branch});
  await t.test('admin guarda ficha y antecedentes separados',async()=>{
-  await saveIntake(adm,{person_id:'person',branch_id:'central',general:{nationality:'Panameña'},confidential:{medical_allergies:'TEST-PRIVATE'}});
+  await saveIntake(adm,{person_id:'person',branch_id:'central',general:makeGeneral('Panameña'),confidential:completeConfidential({medical_allergies:'TEST-PRIVATE'})});
   const r=await getIntake(adm,query());assert.equal(r.general.nationality,'Panameña');assert.equal(r.confidential.medical_allergies,'TEST-PRIVATE');
  });
  await t.test('responsable autorizado consulta pero no modifica confidenciales',async()=>{
@@ -27,7 +28,7 @@ test('fichas por sucursal: consulta confidencial explícita, escritura admin y r
   await assert.rejects(saveIntake(viewer,{person_id:'person',branch_id:'central',general:{}}),e=>e.status===403);
  });
  await t.test('guardar general no borra confidencial; auditoría no duplica secreto',async()=>{
-  await saveIntake(op,{person_id:'person',branch_id:'central',general:{nationality:'Panamá'}});
+  await saveIntake(op,{person_id:'person',branch_id:'central',general:makeGeneral('Panamá')});
   assert.equal((await getIntake(adm,query())).confidential.medical_allergies,'TEST-PRIVATE');
   assert.equal(JSON.stringify((await pool.query('SELECT * FROM audit')).rows).includes('TEST-PRIVATE'),false);
  });
