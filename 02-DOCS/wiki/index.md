@@ -37,3 +37,4 @@
 - [Plan de ficha PDF](sdd/plans/ficha-pdf.md)
 - [Progreso de ficha PDF](sdd/progress/ficha-pdf.md)
 - [Verificación de ficha PDF](sdd/verifications/ficha-pdf-2026-12-23.md)
+- [Revisión de ficha PDF](sdd/reviews/ficha-pdf.md)

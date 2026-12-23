@@ -21,3 +21,15 @@ Contrato fijado. Servidor e interfaz con propiedad separada; raíz gestiona fuen
 - Impresión: Chrome abre la ventana de la sucursal elegida, solicita print una vez y permite reintento; controles ocultos en papel. PDF producido por Chrome8páginas inspeccionado sin cortes. No se envió ningún trabajo a una impresora física.
 - Privacidad: muestra PDF sin permiso confidencial6páginas extraída independientemente, sin valores, motivos ni notas históricas privadas; cinco espacios manuales conservados. HTML y PDF usan el mismo modelo autorizado. Respuestas401/403/404/400/422 cubiertas con datos ficticios.
 - Riesgo calculado1. Se conserva el panel de3lentes previsto por el plan por tratarse de exportación privada. Pendiente revisión y publicación.
+
+## Revisión y corrección T1, ronda1
+Candidata61cd688. Panel3registrado en ledger.6should-fix consolidados,6confirmados,0blockers. L65-L67: motivo familiar histórico, separadores Unicode y lectura consistente. L68-L70: cobertura de líneas PDF, texto extenso y descarga completa de la segunda sucursal. Se corrigen dentro del alcance antes de publicar. Detalle en reviews/ficha-pdf.md. Estimación conjunta<=400líneas de fuente/pruebas; sin cambio del contrato humano.
+
+Raíz proporciona inspector de los bytes PDF que lee ToUnicode, posiciones y trazos mediante pdf-lib; no usa el modelo de salida. Servidor corrige sus3casos y pruebas de documento. Raíz refuerza Chrome para descargar la sucursalB y comprobar petición y texto real. Las variantes de prueba viven en copias temporales. La segunda ronda revisará únicamente divergencia desde61cd688.
+
+## Correcciones y controles previos a ronda2
+L65-L67: RED causal reproducido antes de corregir. Excepciones familiares históricas preservadas; separadores normalizados antes de medir; captura de datos REPEATABLE READ liberada antes del render.16/16 pruebas pertinentes y luego182/182 suite conjunta,0omitidas; tipos, build Amplify y diff-check correctos.
+
+L68-L70: el inspector lee contenido, geometría y fuentes del PDF final. Variantes aisladas sin líneas, con texto truncado o marcador privado indebido fallan en sus aserciones; el original pasa. Chrome completa descargaB y valida URL/contenido; variante que siempre pideA falla en branch_id y original50/50pasa. No cambios de aplicación requeridos por las tres brechas de cobertura.
+
+Las páginas renderizadas del PDF normal7p, largo8p y general6p no cambian visualmente tras las correcciones. Extracción independiente sigue confirmando cinco espacios y ausencia de privados sin permiso. El caso con70separadores produce9páginas, conserva Referencia/Final y ningún texto queda fuera de A4; páginas1-3 inspeccionadas para ese caso adicional. Presupuesto de correcciones de fuente/pruebas dentro de400líneas. Pendiente paneldelta y despliegue.

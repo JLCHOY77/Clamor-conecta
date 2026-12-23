@@ -7,6 +7,7 @@ import {PDFDocument,rgb,type PDFFont,type PDFPage} from 'pdf-lib';
 import {fail,first,config,age,auditStmt,errorResponse,type AppUser} from './core';
 import {getIntake} from './intakes';
 import {intakeOutput,type IntakeOutput} from '../intake-output';
+import {query,withTransaction} from '../../db/postgres';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'};
@@ -24,7 +25,8 @@ async function pdfDocument(model:IntakeOutput){
  const [regularBytes,boldBytes]=await Promise.all(['Regular','Bold'].map(weight=>readFile(join(process.cwd(),'public','fonts',`NotoSans-${weight}.ttf`))));
  const font=await pdf.embedFont(regularBytes,{subset:true}),bold=await pdf.embedFont(boldBytes,{subset:true});
  const characters=new Set(font.getCharacterSet()),boldCharacters=new Set(bold.getCharacterSet());
- const normal=(text:string)=>text.replace(/\r\n?/g,'\n').replace(/\t/g,'    ');
+ // Normalize before both measurement and drawing; pdf-lib otherwise changes these after wrapping.
+ const normal=(text:string)=>text.replace(/\r\n|[\r\v\f\u0085\u2028\u2029]/g,'\n').replace(/\t/g,'    ');
  const allText=[model.branch,...model.groups.flatMap(group=>[group.title,...group.fields.flatMap(field=>[field.label,field.value])])];
  for(const value of allText)for(const char of normal(value))if(char!=='\n'&&(!characters.has(char.codePointAt(0)!)||!boldCharacters.has(char.codePointAt(0)!)))fail(422,'La ficha contiene caracteres que esta fuente PDF no puede representar. Usa Imprimir ficha para conservar todo el texto.');
  const width=595.28,height=841.89,margin=44,bottom=49,lineHeight=14;
@@ -94,10 +96,18 @@ async function pngData(bytes:Buffer){
 async function generate(req:Request,u:AppUser,nonce:string){
  if(u.role!=='admin'&&!u.can_export)fail(403,'Tu cuenta no tiene permiso para exportar.');
  const q=new URL(req.url).searchParams,format=q.get('format');if(format!=='pdf'&&format!=='print')fail(400,'Formato inválido.');
- const record=await getIntake(u,q);if(!record.id)fail(404,'No existe una ficha guardada en esta sucursal.');
- const personId=q.get('person_id')!.trim(),branchId=q.get('branch_id')!.trim();
- const [person,branch,photo,settings]=await Promise.all([first('SELECT first_name,last_name,cedula,birth_date,declared_age,occupation,notes FROM people WHERE id=?',[personId]),first('SELECT name FROM branches WHERE id=?',[branchId]),first('SELECT content FROM photos WHERE person_id=?',[personId]),config()]);
- if(!person||!branch)fail(404,'Expediente o sucursal no encontrados.');
+ const {record,intakeId,personId,branchId,person,branch,photo,settings}=await withTransaction(async()=>{
+  await query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+  const record=await getIntake(u,q);if(!record.id)fail(404,'No existe una ficha guardada en esta sucursal.');
+  const personId=q.get('person_id')!.trim(),branchId=q.get('branch_id')!.trim();
+  const person=await first('SELECT first_name,last_name,cedula,birth_date,declared_age,occupation,notes FROM people WHERE id=?',[personId]);
+  const branch=await first('SELECT name FROM branches WHERE id=?',[branchId]);
+  const photo=await first('SELECT content FROM photos WHERE person_id=?',[personId]);
+  const settings=await config();
+  if(!person||!branch)fail(404,'Expediente o sucursal no encontrados.');
+  return {record,intakeId:record.id,personId,branchId,person,branch,photo,settings};
+ });
+ // Release the database snapshot before image conversion, font embedding and rendering.
  const logo='data:image/png;base64,'+(await readFile(join(process.cwd(),'public','clamor-en-el-barrio-panama.png'))).toString('base64');
  const model=intakeOutput({...person,age:age(person,settings.timezone)},branch.name,record,logo,photo?await pngData(Buffer.from(photo.content)):undefined);
  for(const group of model.groups)for(const field of group.fields)if(field.image){
@@ -105,7 +115,7 @@ async function generate(req:Request,u:AppUser,nonce:string){
   field.image=await pngData(Buffer.from(field.image.slice(field.image.indexOf(',')+1),'base64'));
  }
  const body=format==='pdf'?await pdfDocument(model):printDocument(model,nonce);
- await auditStmt(u,'intake.export','intakes',record.id,null,{person_id:personId,branch_id:branchId,format,confidential_included:model.confidential}).run();
+ await auditStmt(u,'intake.export','intakes',intakeId,null,{person_id:personId,branch_id:branchId,format,confidential_included:model.confidential}).run();
  return new Response(body as BodyInit,{headers:{...headers,'Content-Type':format==='pdf'?'application/pdf':'text/html; charset=utf-8','Content-Disposition':`${format==='pdf'?'attachment':'inline'}; filename="ficha-de-ingreso.${format==='pdf'?'pdf':'html'}"`,'Content-Security-Policy':noncePolicy(nonce)}});
 }
 export async function exportIntake(req:Request,u:AppUser):Promise<Response>{

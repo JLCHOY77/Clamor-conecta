@@ -33,7 +33,11 @@ export function intakeOutput(person:Record<string,unknown>,branch:string,record:
   if(exceptions?.[key])family.fields.push({label:role,value:valueWithReason('',exceptions,key)});
   if(contact){
    for(const [name,label] of Object.entries(familyFields))family.fields.push({label:`${role} · ${label}`,value:valueWithReason(contact[name as keyof typeof contact],exceptions,key+'.'+name)});
-  }else if(!exceptions?.[key])family.fields.push({label:role,value:'Sin registrar'});
+  }else{
+   const individual=Object.entries(familyFields).filter(([name])=>exceptions?.[key+'.'+name]);
+   for(const [name,label]of individual)family.fields.push({label:`${role} · ${label}`,value:valueWithReason('',exceptions,key+'.'+name)});
+   if(!exceptions?.[key]&&!individual.length)family.fields.push({label:role,value:'Sin registrar'});
+  }
  }
  contacts.forEach((contact,index)=>{
   if(used.has(index))return;

@@ -13,6 +13,7 @@ import { generalFields, privateFields, familyRoles, familyFields, exception, com
 import { startTestPostgres } from './helpers/postgres.mjs';
 import ExcelJS from 'exceljs';
 import { PDFDocument } from 'pdf-lib';
+import {inspectPdf} from './helpers/pdf-output.mjs';
 import { verifyBackup } from '../scripts/backup-verify.mjs';
 
 // Only verified identity and external account provisioning are injected. All
@@ -231,6 +232,12 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
           await dialog.getByText('Esta sucursal aún no tiene una ficha guardada.',{exact:true}).waitFor();
           assert.equal(await pdf.isDisabled(),true);assert.equal(await print.isDisabled(),true);
           await choose(b.id);
+          const secondDownload=page.waitForEvent('download'),secondRequest=page.waitForRequest(r=>r.url().includes('/api/intake/export?')&&new URL(r.url()).searchParams.get('format')==='pdf');
+          await pdf.click();const completedSecondDownload=await secondDownload,requestedSecond=await secondRequest;
+          assert.equal(new URL(requestedSecond.url()).searchParams.get('branch_id'),b.id,'La descarga utiliza la sucursal seleccionada');
+          const secondDocument=await inspectPdf(await readFile(await completedSecondDownload.path()));
+          assert.ok(secondDocument.text.includes('PDF-SUCURSAL-B'));
+          assert.ok(!secondDocument.text.includes('PDF-SUCURSAL-A'));
           await page.context().addInitScript(()=>{window.print=()=>{window.__intakePrintCalls=(window.__intakePrintCalls||0)+1;};});
           const popupEvent=page.context().waitForEvent('page');await print.click();const popup=await popupEvent;
           try{
