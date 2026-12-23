@@ -1,3 +1,15 @@
+ÚLTIMO AJUSTE — BOTONES DEL EXPEDIENTE ARRIBA
+Fuente2b515dd8f31613503253d45cd458e613074dc795; checkout9e503fb5cec3da5aee332b44717576dff6f2b4d7; desplieguermik6hjni6SUCCEEDED.
+Preview: https://preview-huw3--clamor-conecta.amplify.app
+Historial: Excel/PDF arriba junto a Registrar ingreso/salida.
+Ficha: Descargar ficha PDF/Imprimir ficha en la misma zona, con sus avisos.
+56/56 pruebas pertinentes, tipos/build y revisión final sin hallazgos nuevos.
+Escritorio/móvil inspeccionados; aviso móvil a320px visible. L78fixed.
+AWSFREE/ACTIVE; PR1abierta, sin merge a main ni cambios de datos reales.
+Detalle:02-DOCS/wiki/ftd/botones-expediente-arriba.md
+
+--- Función anterior: ficha PDF e impresión ---
+
 ÚLTIMA FUNCIÓN — FICHA PDF E IMPRESIÓN PUBLICADA
 Preview: https://preview-huw3--clamor-conecta.amplify.app
 Fuente11666864ffb40209af41153079e844610f456d1d; checkout15aa55247c1abf322c5ff685bba0d267d6754aeb.

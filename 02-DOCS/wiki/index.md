@@ -33,6 +33,7 @@
 
 - [Ficha de ejemplo completada](ftd/completar-ejemplo.md)
 - [Sucursal de la ficha en Personas](ftd/sucursal-en-personas.md)
+- [Botones del expediente arriba](ftd/botones-expediente-arriba.md) — publicado en preview
 - [Ficha PDF e impresión](sdd/specs/ficha-pdf.md) — publicada en preview
 - [Entrega de ficha PDF](sdd/archive/ficha-pdf/final-report.md)
 - [Plan de ficha PDF](sdd/plans/ficha-pdf.md)

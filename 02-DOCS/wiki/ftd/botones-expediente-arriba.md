@@ -1,7 +1,7 @@
 ---
 author: Jose Luis Garcia Choy
 branch: migracion-amplify
-status: in-progress
+status: done
 ---
 # Botones de exportación junto al movimiento
 
@@ -18,13 +18,13 @@ AC4 Verificación de navegador, tipos/build, revisión según riesgo y despliegu
 - [x] Reubicar controles de historial y ficha, manteniendo sus manejadores.
 - [x] Reutilizar pruebas existentes de descarga, impresión, cambio de sucursal y permisos.
 - [x] Inspeccionar capturas de escritorio y móvil; tipos/build correctos.
-- [ ] Revisión independiente según riesgo y publicar preview.
+- [x] Revisión independiente según riesgo y publicar preview.
 
 ## Evidence
 Base5405201ccfe45bc48b4638796d1c85b1532cf959. Rama/publicación autorizadas en esta sesión. Los controles de ficha conservan su estado dentro de IntakeForm y se presentan en un espacio del encabezado; no se duplican sus reglas ni solicitudes.
 
 ## Next
-Revisión independiente del delta y publicación en la preview autorizada.
+Recargar la página para ver ambas exportaciones en el encabezado, junto al ingreso o salida.
 
 56/56 pruebas existentes,0omitidas, con PostgreSQL temporal y Chrome real aislado. Se reutilizó la suite con instrumentación temporal de capturas, retirada al terminar; no nuevas pruebas permanentes por ser un cambio de ubicación. Comando `/private/tmp/clamor-toolbar-checks.py`, log `/private/tmp/clamor-toolbar-checks.log`. Typecheck, build:amplify y diff-check correctos.
 
@@ -97,3 +97,8 @@ Fuente `2b515dd8f31613503253d45cd458e613074dc795` sobre `d610d46ff9f54c418b16fc0
 ```
 
 </details>
+
+## Publicación completada — 2026-12-23 15:13 Panamá
+Desplieguermik6hjni6SUCCEEDED en previewOhio. Fuente2b515dd8f31613503253d45cd458e613074dc795; checkout9e503fb5cec3da5aee332b44717576dff6f2b4d7, documentación posterior únicamente. [Vista previa](https://preview-huw3--clamor-conecta.amplify.app). PR1actualizada/abierta, sin merge a main ni producción. AWSFREE/ACTIVE después.
+
+Página públicaHTTP200;8activosJavaScript contienen los controles y su destino en el encabezado. CSSpublicado `/_next/static/css/6f2aa40c9dfc1961.css` contiene las filas de acciones, exportaciones y avisos. Evidencia `/private/tmp/clamor-toolbar-live-check.json`. La geometría y descarga/impresión se comprobaron con Chrome/PostgreSQL locales y datos ficticios; no se abrió ni modificó el expediente real. Sin migraciones ni cambios de plan.

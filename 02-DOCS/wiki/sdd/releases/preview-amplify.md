@@ -1,6 +1,8 @@
 # Vista previa publicada
 
-Última publicación: descarga PDF e impresión de la ficha con cinco líneas y espacios manuscritos. Despliegue ksx9vomdwt SUCCEEDED el2026-12-23, comprobado14:26Panamá. Fuente1166686, checkout15aa552;183/183, tipos/build, revisión APPROVE WITH NITS sin bloqueos. Botones verificados en activos publicados, fuentesHTTP200 y exportación sin sesión401. AWSFREE/ACTIVE. [Evidencia actual](../verifications/ficha-pdf-2026-12-23.md).
+Último ajuste: controles de Excel/PDF del historial y descarga/impresión de ficha en el encabezado, junto al movimiento. Despliegue rmik6hjni6SUCCEEDED, comprobado2026-12-23a15:13Panamá; fuente2b515dd, checkout9e503fb.56/56 pertinentes, tipos/build, capturas escritorio/móvil y revisión final sin hallazgos nuevos. AWSFREE/ACTIVE. [Evidencia del ajuste](../../ftd/botones-expediente-arriba.md).
+
+Publicación anterior: descarga PDF e impresión de la ficha con cinco líneas y espacios manuscritos. Despliegue ksx9vomdwt SUCCEEDED el2026-12-23, comprobado14:26Panamá. Fuente1166686, checkout15aa552;183/183, tipos/build, revisión APPROVE WITH NITS sin bloqueos. Botones verificados en activos publicados, fuentesHTTP200 y exportación sin sesión401. AWSFREE/ACTIVE. [Evidencia actual](../verifications/ficha-pdf-2026-12-23.md).
 
 La función usa los datos guardados de la sucursal seleccionada y respeta permisos. No se exportó ni modificó el expediente real para probar. Impresión física no ensayada; diálogo verificado con Chrome local. Seguimientos L76/L77 documentados en revisión. PR1abierta, sin merge a main.
 
