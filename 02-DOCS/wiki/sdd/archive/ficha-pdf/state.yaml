@@ -1,0 +1,9 @@
+status: shipped
+scope: preview-only
+date: 2026-12-23
+branch: migracion-amplify
+source: 11666864ffb40209af41153079e844610f456d1d
+deployment_checkout: 15aa55247c1abf322c5ff685bba0d267d6754aeb
+deployment: ksx9vomdwt
+pr: https://github.com/JLCHOY77/Clamor-conecta/pull/1
+merged: false

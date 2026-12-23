@@ -1,6 +1,14 @@
 # Vista previa publicada
 
-Última publicación: cambio obligatorio de contraseña con confirmación, despliegue k0scra3w05 SUCCEEDED el2026-12-23T10:35:41-05:00. Fuente funcional336796c, documentación8b7cd05.154 pruebas, tipos/build y tres rondas APPROVE WITH NITS. Flujo completo probado en AWS con fixture eliminado; clave temporal propietaria emitida, obligación required y sesión de comprobación revocada. [Evidencia actual](../verifications/clave-temporal-2026-12-23.md). La clave no se guarda en documentos.
+Última publicación: descarga PDF e impresión de la ficha con cinco líneas y espacios manuscritos. Despliegue ksx9vomdwt SUCCEEDED el2026-12-23, comprobado14:26Panamá. Fuente1166686, checkout15aa552;183/183, tipos/build, revisión APPROVE WITH NITS sin bloqueos. Botones verificados en activos publicados, fuentesHTTP200 y exportación sin sesión401. AWSFREE/ACTIVE. [Evidencia actual](../verifications/ficha-pdf-2026-12-23.md).
+
+La función usa los datos guardados de la sucursal seleccionada y respeta permisos. No se exportó ni modificó el expediente real para probar. Impresión física no ensayada; diálogo verificado con Chrome local. Seguimientos L76/L77 documentados en revisión. PR1abierta, sin merge a main.
+
+Publicación inmediatamente anterior: columna Sucursal en Personas, q22n7ebm5vSUCCEEDED, fuente74c4a8e/checkout2d30bc2. [Evidencia de columna](../../ftd/sucursal-en-personas.md).
+
+## Historial de publicaciones anteriores
+
+Publicación anterior: cambio obligatorio de contraseña con confirmación, despliegue k0scra3w05 SUCCEEDED el2026-12-23T10:35:41-05:00. Fuente funcional336796c, documentación8b7cd05.154 pruebas, tipos/build y tres rondas APPROVE WITH NITS. Flujo completo probado en AWS con fixture eliminado; clave temporal propietaria emitida, obligación required y sesión de comprobación revocada. [Evidencia actual](../verifications/clave-temporal-2026-12-23.md). La clave no se guarda en documentos.
 
 Publicación anterior: acceso por usuario JLCHOY77 o correo, misma contraseña. Despliegue xhp9qmi265 SUCCEEDED el2026-12-23T09:37:38-05:00; fuente funcional9468539.130 pruebas locales, tres lentes APPROVE WITH NITS y comprobación real en AWS de ambas credenciales, cookies, inactividad y revocación. Cuentas ficticias eliminadas. [Evidencia anterior](../verifications/acceso-usuario-2026-12-23.md).
 

@@ -1,3 +1,20 @@
+ÚLTIMA FUNCIÓN — FICHA PDF E IMPRESIÓN PUBLICADA
+Preview: https://preview-huw3--clamor-conecta.amplify.app
+Fuente11666864ffb40209af41153079e844610f456d1d; checkout15aa55247c1abf322c5ff685bba0d267d6754aeb.
+AmplifyOhio/preview: ksx9vomdwtSUCCEEDED. AWSFREE/ACTIVE.
+Personas > expediente > Ficha de ingreso > seleccionar sucursal:
+Descargar ficha PDF o Imprimir ficha. Cinco espacios subrayados para firma manual.
+183/183 con PostgreSQL/Chrome, tipos/build y revisión finalAPPROVE WITH NITS.
+Código revisado sin cambios posteriores; solo documentación.
+Datos reales y contraseña intactos; sin migración ni impresora física.
+PR1actualizada/abierta, no merge a main ni producción.
+No repetir rondas:3de3completas,0blockers. L76/L77seguimientos no bloqueantes
+de pruebas: detectar imágenes sobre banda manuscrita y usar carpeta temporal exclusiva.
+Detalle:02-DOCS/wiki/sdd/archive/ficha-pdf/final-report.md
+Evidencia:02-DOCS/wiki/sdd/verifications/ficha-pdf-2026-12-23.md
+
+--- Estado anterior: sucursal en Personas ---
+
 ÚLTIMO AJUSTE — SUCURSAL EN PERSONAS PUBLICADO
 Fuente74c4a8e; checkout2d30bc2; despliegue q22n7ebm5vSUCCEEDED en previewOhio.
 Columna Sucursal: ingreso activo prioritario; fuera, sucursales con ficha autorizadas.

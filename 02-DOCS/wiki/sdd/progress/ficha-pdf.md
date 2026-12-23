@@ -42,3 +42,6 @@ Verificación final de fuente:183/183,0omitidas; tipos/build/diff correctos. Las
 
 ## Cierre de T1
 Ronda3terminada, fuente1166686;0blockers,1should-fix de regresión y1nit local confirmados. L76/L77intentional con seguimientos en review; requisitos íntegros, prueba visual/geometría de la versión pasan. APPROVE WITH NITS del cierre, informes de cada lente conservados.183/183, tipos/build correctos. Publicar misma PR1/previewOhio conforme a autorización; FREE/ACTIVE comprobado y punto anterior q22n7ebm5vSUCCEEDED.
+
+## Publicación completada — 2026-12-23 14:26 Panamá
+T1completa. Fuente11666864ffb40209af41153079e844610f456d1d, checkout15aa55247c1abf322c5ff685bba0d267d6754aeb, despliegueksx9vomdwtSUCCEEDED. PR1actualizada, rama migracion-amplify, sin merge a main. [Preview](https://preview-huw3--clamor-conecta.amplify.app). AWSFREE/ACTIVE después. Comprobación remota:HTTP200,8activosJS con ambos botones, fuentes/OFL200, exportación sin sesión401en ambos formatos. No exportación autenticada de registros reales ni impresora física; Chrome/PostgreSQL local proporcionan la prueba funcional completa. Sin cambios de código después de la revisión1166686, solo documentación.

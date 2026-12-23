@@ -1,7 +1,9 @@
 ---
 type: spec
-status: approved
+status: shipped
 branch: migracion-amplify
+delivery: preview Ohio; PR1 abierta, sin merge a main
+deployment: ksx9vomdwt
 timestamp: 2026-12-23T20:00:00Z
 approval: petición expresa y modo automático vigente; decisiones técnicas marcadas como supuestos
 ---
