@@ -1,6 +1,8 @@
 # Vista previa publicada
 
-Última versión: acceso por usuario JLCHOY77 o correo, misma contraseña. Despliegue xhp9qmi265 SUCCEEDED el2026-12-23T09:37:38-05:00; fuente funcional9468539.130 pruebas locales, tres lentes APPROVE WITH NITS y comprobación real en AWS de ambas credenciales, cookies, inactividad y revocación. Cuentas ficticias eliminadas. [Evidencia actual](../verifications/acceso-usuario-2026-12-23.md).
+Última publicación: cambio obligatorio de contraseña con confirmación, despliegue k0scra3w05 SUCCEEDED el2026-12-23T10:35:41-05:00. Fuente funcional336796c, documentación8b7cd05.154 pruebas, tipos/build y tres rondas APPROVE WITH NITS. Flujo completo probado en AWS con fixture eliminado; clave temporal propietaria emitida, obligación required y sesión de comprobación revocada. [Evidencia actual](../verifications/clave-temporal-2026-12-23.md). La clave no se guarda en documentos.
+
+Publicación anterior: acceso por usuario JLCHOY77 o correo, misma contraseña. Despliegue xhp9qmi265 SUCCEEDED el2026-12-23T09:37:38-05:00; fuente funcional9468539.130 pruebas locales, tres lentes APPROVE WITH NITS y comprobación real en AWS de ambas credenciales, cookies, inactividad y revocación. Cuentas ficticias eliminadas. [Evidencia anterior](../verifications/acceso-usuario-2026-12-23.md).
 
 Clamor Conecta: ficha del PDF, permisos confidenciales por sucursal, fotos privadas PostgreSQL y respaldo/restauración manual. Región Ohio us-east-2; horario America/Panama.
 

@@ -1,51 +1,51 @@
-CAMBIO EN CURSO — CLAVE TEMPORAL
-El propietario pidió una clave inicial y cambio obligatorio con confirmación.
-Ahora autoriza establecer su contraseña temporal; todavía no se ha emitido.
-Spec/plan/progress: 02-DOCS/wiki/sdd/*/clave-temporal.md; base22dca86.
-Contrato real del proveedor comprobado con fixture eliminado. Código T1 en construcción.
-No ejecutar .local-tools/issue-owner-temporary-password.mjs antes del despliegue y smoke nuevo.
-Clave final solo en memoria y entrega al usuario, nunca en archivos/Git/documentación.
-
---- Última versión publicada ---
 CLAMOR CONECTA — ESTADO 23-12-2026
 
-ACCESO POR USUARIO PUBLICADO
+CLAVE TEMPORAL ACTIVADA Y COMPROBADA
 Vista previa: https://preview-huw3--clamor-conecta.amplify.app
-Usuario propietario: JLCHOY77; también puede usar jlg477@gmail.com con la misma contraseña.
-Correo verificado; usuario confirmó ambos correos. No se leyó ni cambió su contraseña.
-Fuente funcional9468539; documentación197c178. Despliegue xhp9qmi265 SUCCEEDED.
+Usuario propietario: JLCHOY77; también admite jlg477@gmail.com.
+Se emitió la clave temporal solicitada, sin guardarla en archivos ni Git.
+La obligación required permanece activa; la sesión de comprobación fue revocada.
+El propietario debe elegir y confirmar su contraseña definitiva personalmente.
+No repetir la emisión ni pedirle que comparta su nueva contraseña.
+Correo verificado conservado. No inicializar el sistema por el propietario.
+
+PUBLICACIÓN ACTUAL
+Fuente funcional336796c; documentación8b7cd05. Despliegue k0scra3w05 SUCCEEDED.
 Amplify clamor-conecta, preview, Ohio us-east-2; horario America/Panama.
-Nueva migración20261223140000_usernames aplicada; total3 migraciones de aplicación.
-Cuenta AWS FREE/ACTIVE. No se cambió plan ni publicó producción.
+Cuatro migraciones aplicadas, incluida20261223150000_password_changes.
+AWS FREE/ACTIVE. Sin cambiar plan ni publicar producción.
 GitHub: https://github.com/JLCHOY77/Clamor-conecta/pull/1
 Rama migracion-amplify; PR1 abierta, sin fusionar a main.
 Publicación desde fuente con CLI de Amplify; integración GitHub automática pendiente.
 
-SIGUIENTE PASO REAL
-El propietario debe entrar con JLCHOY77 o correo e Inicializar mi sistema.
-Si todavía no estableció contraseña, usar Establecer o recuperar mi contraseña.
-No pedir ni guardar contraseña ni repetir verificación de correo ya completada.
-Última consulta tras la prueba: settings=0,people=0,users=0.
-Después de inicializar: pruebas reales de ficha, foto, permisos positivos por sucursal,
-reportes y restauración. Esos flujos cuentan con evidencia integral local.
+EVIDENCIA Y SIGUIENTE PASO
+154 pruebas seriales, tipos/build y tres rondas APPROVE WITH NITS,0 blockers.
+Smoke completo en AWS: bloqueo antes del cambio, confirmación, clave actual,
+cambio válido, nueva sesión y rechazo de contraseña/sesiones anteriores.
+Cuenta ficticia y filas eliminadas. Ningún expediente de prueba creado.
+Acceso propietario comprobado: login200 con cambio requerido, estado403,
+página de cambio lista; revocación de la sesión de prueba comprobada401.
+Ver 02-DOCS/wiki/sdd/verifications/clave-temporal-2026-12-23.md.
+El propietario entra y cambia su clave; inicializa si aparece esa pantalla.
+Después: prueba real de fichas, fotos, permisos por sucursal, reportes y restauración.
+Esos flujos tienen evidencia integral local; no atribuirles prueba AWS completa todavía.
 
-EVIDENCIA
-130 pruebas locales, typecheck/build y panel de tres lentes APPROVE WITH NITS.
-Acceso por usuario/correo, cookie privada, bloqueo de cuenta inactiva y revocación
-comprobados en AWS con dos cuentas ficticias, eliminadas al terminar.
-Sin lectura/cambio de contraseña del propietario ni expedientes reales creados.
-Ver 02-DOCS/wiki/sdd/verifications/acceso-usuario-2026-12-23.md.
-Rondas de acceso-usuario/T1 cerradas3/3; no reabrirlas para publicar esta misma fuente.
-L32-L39 corregidos. L40: dos combinaciones de restauración funcionan pero quedan
-pendientes como regresiones permanentes; seguimiento no bloqueante.
-Revisión anterior amplify-ingresos cerrada; observación menor L31 conservada.
+REVISIONES CERRADAS
+clave-temporal/T1:3/3 rondas. No reabrir para publicar esta misma fuente.
+L41 pregunta del orden concurrente del proveedor; L42 longitud Unicode;
+L45 pruebas HTML nativas y L47 multiplicidad de cookies vivas como seguimientos.
+La fuente actual funciona en los casos independientes de L45/L47.
+acceso-usuario/T1:3/3 cerradas. L40 combinaciones de restauración pendientes como
+regresiones permanentes; L32-L39 corregidos. Revisión amplify-ingresos cerrada,
+observación menor L31 conservada. Ver las revisiones por tema en02-DOCS/wiki/sdd/.
 
 RESTRICCIONES VIGENTES
-Preview sin registros de acceso HTTP. Antes de habilitar producción, revisar sus
-logs predeterminados de CloudWatch5% observados en la sesión anterior.
-Datos/fotos privados en PostgreSQL; confidenciales por sucursal y autorización expresa.
+Mantener guard de cambio mientras existan obligaciones pendientes; no hacer rollback
+hacia una versión que lo omita. Un rollback no deshace contraseñas del proveedor.
+Preview sin registros de acceso HTTP. Revisar logs predeterminados de producción
+antes de habilitarla. Datos/fotos privados PostgreSQL y autorización por sucursal.
 Respaldo/restauración manual implementados; copias externas automáticas pendientes.
 .local-tools/ contiene sesión AWS privada: no subirla ni copiarla a respaldos compartidos.
 No publicar artefacto precompilado del Mac: construir fuente en AWS Linux.
-No cambiar la cuenta GitHub global: JLCHOY77 conectada, JLITOC activa por defecto.
-Para escribir en GitHub, usar credencial JLCHOY77 solo en memoria y en esa operación.
+No cambiar cuenta GitHub global: JLCHOY77 conectada, JLITOC activa por defecto.
+Para escribir en GitHub, usar credencial JLCHOY77 solo en memoria para esa operación.

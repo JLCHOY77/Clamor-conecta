@@ -8,7 +8,7 @@ Base22dca86, rama migracion-amplify. Solicitud expresa del propietario, ejecuci�
 - [review-after] Q5 / L45 — Añadir regresión permanente de restricciones HTML nativas; código actual probado con Chromium, mutantes demuestran carencia de la suite.
 - [review-after] Q6 / L47 — Añadir caso permanente de múltiples cookies vivas con primera verificable; el código actual rechaza correctamente las variantes comprobadas. Déficit previo mantenido, no fallo funcional nuevo.
 ## Estado
-Implementación y dos rondas iniciales completas. Despliegue vrumitt13b SUCCEEDED, fuente884d9b7, migración password_changes aplicada. Smoke real detectó fallo de integración en respuesta válida de cambio; emisión propietaria bloqueada hasta corregir y comprobar. El propietario todavía no tiene contraseña modificada.
+Completado: despliegue final k0scra3w05 SUCCEEDED, fuente336796c/documentación8b7cd05. Smoke real completo PASS y fixture eliminado. Clave temporal propietaria emitida y acceso obligatorio comprobado; sesión de prueba revocada. El propietario debe elegir y confirmar su contraseña definitiva. Evidencia en verifications/clave-temporal-2026-12-23.md. No repetir emisión ni reabrir las3 rondas cerradas.
 
 ## Comprobación real y corrección acotada
 Dos fixtures completos confirmaron bloqueo preparando/requerido y rechazo de confirmación/reutilización/actual incorrecta, pero POST válido503. Ambas cuentas y filas ficticias eliminadas. Diagnóstico directo del proveedor: token/user válidos, nueva sesión verificada, clave/sesión anteriores inválidas; Set-Cookie contiene instrucciones de borrado vacías Max-Age0 antes y después de la cookie viva. La aplicación contaba esos borrados como sesiones nuevas y rechazaba la respuesta por multiplicidad.
