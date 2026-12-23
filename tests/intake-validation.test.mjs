@@ -34,6 +34,10 @@ test('every PDF concept requires an answer or a justified exception in its own s
  const studies={...general,education:'Otros'};
  assert.throws(()=>requireGeneral(studies,basics),/Detalle de estudios/);
  requireGeneral(await validateGeneral({...studies,exceptions:{...studies.exceptions,education_other:exception()}}),basics);
+ delete general.exceptions.referral_source;
+ const referral={...general,education:'Primaria',referral_source:'Otros'};
+ assert.throws(()=>requireGeneral(referral,basics),/Detalle de referencia/);
+ requireGeneral(await validateGeneral({...referral,exceptions:{...referral.exceptions,referral_other:exception()}}),basics);
 });
 
 test('familiar histórico con parentesco equivalente admite excepciones individuales y conserva extras',async()=>{

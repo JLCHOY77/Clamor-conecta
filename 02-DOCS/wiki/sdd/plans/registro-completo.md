@@ -33,3 +33,6 @@ Inventario esperado independiente del catálogo. Prueba funcional de componentes
 Objetivo <=1600 líneas y20 archivos funcionales, riesgo2 por reglas de acceso y persistencia. Máximo3 rondas de registro-completo/T1, tres lentes independientes. Corregir fallos funcionales confirmados; no prolongar rondas por preferencias. Publicación final sujeta a evidencia real del nuevo flujo.
 ## Reversión
 No borrar ni migrar datos reales. Campos JSON son aditivos. Mantener guard de contraseña temporal vigente; una reversión de este incremento no retrocede al acceso anterior. La versión anterior no entiende claves de excepción nuevas para guardar/restaurar; conservar compatibilidad lectora/validadora o evaluar antes de revertir.
+
+## Correcciones de revisión R1
+Estimación adicional400 líneas incluidas regresiones. Para conservar el expediente compartido, bajo bloqueo de persona se rechaza409 borrar ocupación/nacimiento conocidos si otra ficha depende del dato y carece de excepción propia válida. Cambios de valor conocido y aportación de dato antes desconocido siguen permitidos; no se modifican otras fichas. La edición de cada ficha usa el dato vigente y normaliza sus propias excepciones al guardar. Decisión técnica dentro de preservación de datos autorizada; no cambio de roles ni modelo.

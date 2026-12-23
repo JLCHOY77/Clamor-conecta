@@ -2,7 +2,8 @@ import {withTransaction} from '../../db/postgres';
 import {MAX_PHOTO_INPUT} from './photo-processing';
 import {boundedForm,preparePhoto,storePhoto} from './files';
 import {activeIntakeBranch,prepareIntake,storeIntake,lockIntakePerson} from './intakes';
-import {db,stmt,writer,fail,auditStmt,text,norm,cedNorm,now,uid,validDate,dateInZone,config,age,type AppUser,type Row} from './core';
+import {personIntakeFields} from '../intake-fields';
+import {db,first,stmt,writer,fail,auditStmt,text,norm,cedNorm,now,uid,validDate,dateInZone,config,age,type AppUser,type Row} from './core';
 
 export async function registerMultipart(req:Request,u:AppUser) {
     writer(u);
@@ -46,6 +47,15 @@ export async function saveRegistration(u:AppUser,p:Row,file:File|null=null) {
                 fail(400, 'La edad debe ser un entero entre 0 y 120.');
             declared_age = p.declared_age;
             age_declared_at = old && old.declared_age === declared_age && !old.birth_date ? old.age_declared_at : t;
+        }
+        const proposed={occupation,birth_date};
+        for (const field of ['occupation','birth_date'] as const) {
+            if (!old?.[field] || proposed[field] || !prepared.general.exceptions?.[field]) continue;
+            const dependent=await first(`SELECT 1 FROM intakes WHERE person_id=? AND branch_id<>? AND NOT COALESCE((
+                jsonb_extract_path_text(general_json::jsonb,'exceptions',?,'kind') IN ('No aplica','No dispone')
+                AND btrim(jsonb_extract_path_text(general_json::jsonb,'exceptions',?,'reason'))<>''
+            ),false) LIMIT 1`,[id,prepared.branch_id,field,field]);
+            if(dependent)fail(409,personIntakeFields[field]+': conserva o corrige este dato compartido.');
         }
         const fields = { first_name, last_name, cedula, normalized_cedula: normalized, search_text: norm(first_name + ' ' + last_name + ' ' + cedula + ' ' + occupation), birth_date, declared_age, age_declared_at, occupation, notes, updated_at: t };
         const sql = old ? 'UPDATE people SET ' + Object.keys(fields).map(k => k + '=?').join(',') + ' WHERE id=?' : 'INSERT INTO people(' + ['id', ...Object.keys(fields), 'created_at'].join(',') + ') VALUES(' + ['id', ...Object.keys(fields), 'created_at'].map(() => '?').join(',') + ')';

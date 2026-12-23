@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type FormEvent, type PointerEvent, type ReactNode, type SetStateAction } from 'react';
 import { ChevronLeft, FileText, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { confidentialFields, intakeGroups, MAX_FAMILY_CONTACTS, familyRoles, familyFields, contactIndex, exceptionKinds,
   type ConfidentialIntake, type FamilyContact, type GeneralIntake, type IntakeException, type IntakeField, type IntakeResponse } from '../../lib/intake-fields';
@@ -37,7 +37,7 @@ export function ExceptionField({id,label,value,disabled,canExcept=true,onChange,
 const signaturePattern = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 function SignatureField({id,label,value,disabled,required,onChange}:{id:string;label:string;value:string;disabled:boolean;required:boolean;onChange:(value:string)=>void}) {
   const canvas=useRef<HTMLCanvasElement>(null);
-  const drawing=useRef(false);
+  const drawing=useRef(false),uploadVersion=useRef(0);
   const [error,setError]=useState('');
   const [dirty,setDirty]=useState(false);
   useEffect(()=>{setDirty(false);setError('');const context=canvas.current?.getContext('2d');context?.clearRect(0,0,600,200);},[value]);
@@ -48,7 +48,7 @@ function SignatureField({id,label,value,disabled,required,onChange}:{id:string;l
   function start(e:PointerEvent<HTMLCanvasElement>) {
     if(disabled)return;
     const context=canvas.current?.getContext('2d');if(!context)return;
-    drawing.current=true;e.currentTarget.setPointerCapture(e.pointerId);
+    uploadVersion.current++;drawing.current=true;e.currentTarget.setPointerCapture(e.pointerId);
     const point=position(e);context.strokeStyle='#242124';context.lineWidth=2.5;context.lineCap='round';context.beginPath();context.moveTo(point.x,point.y);context.lineTo(point.x+.1,point.y+.1);context.stroke();setDirty(true);
   }
   function move(e:PointerEvent<HTMLCanvasElement>) {if(!drawing.current||disabled)return;const context=canvas.current?.getContext('2d');if(!context)return;const point=position(e);context.lineTo(point.x,point.y);context.stroke();}
@@ -59,11 +59,15 @@ function SignatureField({id,label,value,disabled,required,onChange}:{id:string;l
     onChange(data);setDirty(false);setError('');
   }
   async function upload(file:File|undefined) {
-    if(!file||disabled)return;setError('');
+    if(!file||disabled)return;
+    const owner=canvas.current, version=++uploadVersion.current;
+    const isCurrent=()=>owner!==null&&canvas.current===owner&&uploadVersion.current===version;
+    setError('');
     if(file.type!=='image/png'||file.size>2*1024*1024){setError('Selecciona una imagen PNG de hasta 2 MB.');return;}
     let bitmap:ImageBitmap|undefined;
     try {
       bitmap=await createImageBitmap(file);
+      if(!isCurrent())return;
       if(bitmap.width>4096||bitmap.height>4096){throw new Error('Reduce la imagen a un máximo de 4096 píxeles por lado.');}
       const target=document.createElement('canvas');target.width=600;target.height=200;
       const context=target.getContext('2d');if(!context)throw new Error('No se pudo procesar la firma.');
@@ -71,7 +75,7 @@ function SignatureField({id,label,value,disabled,required,onChange}:{id:string;l
       context.drawImage(bitmap,0,0,bitmap.width*scale,bitmap.height*scale);
       const data=target.toDataURL('image/png');if(data.length>50000)throw new Error('La imagen es demasiado compleja. Usa una imagen de la firma sin fondo.');
       onChange(data);
-    } catch(e){setError(e instanceof Error?e.message:'No se pudo leer la firma.');}
+    } catch(e){if(isCurrent())setError(e instanceof Error?e.message:'No se pudo leer la firma.');}
     finally{bitmap?.close();}
   }
   return <div className="field wide" style={{marginTop:8}}>
@@ -81,8 +85,8 @@ function SignatureField({id,label,value,disabled,required,onChange}:{id:string;l
       <canvas ref={canvas} width={600} height={200} aria-labelledby={`${id}-label`} role="img" aria-description="Área de dibujo; también puedes cargar la firma desde un archivo PNG." onPointerDown={start} onPointerMove={move} onPointerUp={()=>{drawing.current=false;}} onPointerCancel={()=>{drawing.current=false;}} style={{maxWidth:'100%',width:600,height:160,border:'1px solid #b9b9b9',borderRadius:8,touchAction:'none',background:'#fff'}}/>
       <div className="button-row">
         <button type="button" className="btn secondary small" disabled={!dirty} onClick={store}>Usar este trazo</button>
-        <button type="button" className="btn ghost small" onClick={()=>{canvas.current?.getContext('2d')?.clearRect(0,0,600,200);setDirty(false);setError('');}}>Limpiar trazo</button>
-        {value&&<button type="button" className="btn ghost small" onClick={()=>onChange('')}>Quitar firma registrada</button>}
+        <button type="button" className="btn ghost small" onClick={()=>{uploadVersion.current++;canvas.current?.getContext('2d')?.clearRect(0,0,600,200);setDirty(false);setError('');}}>Limpiar trazo</button>
+        {value&&<button type="button" className="btn ghost small" onClick={()=>{uploadVersion.current++;onChange('');}}>Quitar firma registrada</button>}
       </div>
       <label className="field"><span>Cargar {label.toLowerCase()} (PNG)</span><input id={id} type="file" required={required&&!value} accept="image/png" onChange={e=>{void upload(e.currentTarget.files?.[0]);e.currentTarget.value='';}}/></label>
       {dirty&&<small>El trazo aún no está incorporado. Pulsa «Usar este trazo» antes de guardar la ficha.</small>}
@@ -124,7 +128,7 @@ export function withException<T extends GeneralIntake|ConfidentialIntake>(data:T
   return {...data,exceptions};
 }
 
-type DocumentProps = {general:GeneralIntake;confidential:ConfidentialIntake|null;canEditGeneral:boolean;canReadConfidential:boolean;canEditConfidential:boolean;busy:boolean;onGeneralChange:(value:GeneralIntake)=>void;onConfidentialChange:(value:ConfidentialIntake)=>void;onReuse?:(section:string)=>void};
+type DocumentProps = {general:GeneralIntake;confidential:ConfidentialIntake|null;canEditGeneral:boolean;canReadConfidential:boolean;canEditConfidential:boolean;busy:boolean;onGeneralChange:Dispatch<SetStateAction<GeneralIntake>>;onConfidentialChange:(value:ConfidentialIntake)=>void;onReuse?:(section:string)=>void};
 const emptyContact:FamilyContact={relationship:'',name:'',phone:'',age:'',email:'',occupation:''};
 const contactLabels={relationship:'Parentesco',...familyFields};
 
@@ -172,13 +176,13 @@ function FamilyFields({general,disabled,onChange}:{general:GeneralIntake;disable
 export function IntakeDocument({general,confidential,canEditGeneral,canReadConfidential,canEditConfidential,busy,onGeneralChange,onConfidentialChange,onReuse}:DocumentProps) {
   const disabled=!canEditGeneral||busy, privateData=confidential||{};
   const generalControl=(field:IntakeField)=><InputField key={field.key} field={field} prefix="general" data={general} disabled={disabled}
-    onChange={(changes,reason)=>{
-      let next=withException({...general,...changes},field.key,reason);
+    onChange={(changes,reason)=>onGeneralChange(current=>{
+      let next=withException({...current,...changes},field.key,reason);
       for(const dependent of intakeGroups.flatMap(group=>group.fields).filter(item=>item.whenOther===field.key)) {
         if(changes[field.key]!=='Otros') next=withException(next,dependent.key);
       }
-      onGeneralChange(next);
-    }}/>;
+      return next;
+    })}/>;
   const privateControl=(field:IntakeField)=><InputField key={field.key} field={field} prefix="confidential" data={privateData}
     disabled={!canEditConfidential||busy} onChange={(changes,reason)=>onConfidentialChange(withException({...privateData,...changes},field.key,reason))}/>;
   return <>

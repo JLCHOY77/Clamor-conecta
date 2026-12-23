@@ -12,4 +12,4 @@ RED observado en `/private/tmp/clamor-reg-red-browser.log`: API mínima acepta f
 ## Evidencia local cerrada
 Suite final162/162, sin omitidas, con Chrome y PostgreSQL (`/private/tmp/clamor-reg-serial-frozen.log`). Tipos/build final y diff check aprobados. Captura móvil estable inspeccionada por raíz. Foto ficticia mayor de3MiB preparada en navegador a803831B y guardada/recargada; fallo de reemplazo conserva foto previa. Cobertura por clave y cuatro falsificaciones detectadas por pruebas: obligatoriedad, rol privado, rollback y filtro heredado.
 ## Evidencia pendiente
-Panel independiente y recorrido AWS con fixtures propios eliminados, conservando la auditoría inmutable.
+Ronda1 del panel completada en91ae5c1:8 reportados,7 únicos confirmados,0 bloqueos y7should-fix. Se corrigen antes de publicar: callback de firma, selección exacta tras guardar, imagen de firma vacía, consistencia de datos compartidos y tres déficits de cobertura. Estimación400 líneas adicionales. Luego revisión solo del delta (ronda2), publicación y recorrido AWS con fixtures propios eliminados, conservando auditoría inmutable.

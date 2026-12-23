@@ -12,7 +12,7 @@ function string(value:unknown,label:string,max=500):string{
  return value.trim();
 }
 function email(value:string){if(value&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))invalid('Correo electrónico inválido.');}
-export async function validateGeneral(value:unknown):Promise<GeneralIntake>{
+export async function validateGeneral(value:unknown,{requireSignatureContent=false}:{requireSignatureContent?:boolean}={}):Promise<GeneralIntake>{
  const source=object(value),out:GeneralIntake={family_contacts:[]};
  const fields=new Map(generalFields.map(f=>[f.key,f]));
  for(const [key,raw] of Object.entries(source)){
@@ -42,12 +42,19 @@ export async function validateGeneral(value:unknown):Promise<GeneralIntake>{
    if(!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(v))invalid('La firma debe ser una imagen PNG.');
    const bytes=Buffer.from(v.slice(v.indexOf(',')+1),'base64');
    if(bytes.length>61440)invalid('La firma supera 60 KB.');
+   let hasContent=true;
    try{
     const img=sharp(bytes,{limitInputPixels:960000,animated:false});const meta=await img.metadata();
     if(meta.format!=='png'||!meta.width||!meta.height||meta.width>1600||meta.height>600||(meta.pages||1)!==1)invalid('Dimensiones de firma inválidas.');
+    if(requireSignatureContent){
+     // Compare the pixels visible on a white page, including transparency.
+     const pixels=await img.clone().flatten({background:'#fff'}).toColourspace('srgb').removeAlpha().raw().toBuffer();
+     hasContent=pixels.some((pixel,index)=>pixel!==pixels[index%3]);
+    }
     const clean=await img.png().toBuffer();if(clean.length>61440)invalid('La firma supera 60 KB.');
     v='data:image/png;base64,'+clean.toString('base64');
    }catch{invalid('Imagen de firma inválida.');}
+   if(!hasContent)invalid(field.label+': la imagen de firma debe tener contenido.');
   }
   out[key]=v;
  }

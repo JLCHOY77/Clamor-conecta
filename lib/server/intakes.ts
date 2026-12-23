@@ -27,7 +27,7 @@ export async function prepareIntake(u:AppUser,p:Row) {
  branchAccess(u,branch_id);
  const hasConfidential=Object.hasOwn(p,'confidential');
  if(hasConfidential)admin(u);
- const general=await validateGeneral(p.general);
+ const general=await validateGeneral(p.general,{requireSignatureContent:true});
  return {branch_id,general,confidential:hasConfidential?validateConfidential(p.confidential):undefined};
 }
 
