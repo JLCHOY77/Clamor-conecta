@@ -24,3 +24,20 @@ PanelR1:7should-fix confirmados y corregidos. PanelR2:5grupos confirmados y corr
 
 ## Recuperación local aprobada
 Fuente dffd9ab15a24ac97374deff9a68e50b4e03956eb.168/168 con0 omitidas; tipos/build/diffcheck aprobados. Tres lentes independientes ejecutaron cada una la suite completa y concluyeron0 hallazgos. L60 cerrado mediante `recovery-result passed`; envío real de casilla también resuelve L63. Informes en `../reviews/registro-completo-recuperacion/`. Ninguna comprobación local se presenta como prueba de la versión en AWS. Publicación y recorrido remoto pendientes.
+
+## Publicación y comprobación AWS — completadas
+Despliegue `jicvmp0en0` **SUCCEEDED** en Amplify `clamor-conecta`, `preview`, Ohio us-east-2. Fuente funcional dffd9ab; checkout publicado45333339473cd986bd21de0b8774139b07f8195a (delta posterior exclusivamente documental). Vista previa: https://preview-huw3--clamor-conecta.amplify.app. PR1 actualizada, rama migracion-amplify, sin merge a main ni producción.
+
+Recorrido remoto completado con inicio de sesión nativo y usuarios admin/consulta ficticios, dos sucursales propias y un expediente de prueba único. Se comprobaron:
+- Sucursal, campos, motivo y foto inválidos rechazados sin crear persona parcial; ruta antigua mínima también rechazada.
+- Ficha completa, excepciones, tabla familiar, cinco firmas ficticias y foto preparada persistidas/recargadas. Foto almacenada<=400KiB. Listado por sucursal incluye la ficha sin visita; Personas presentes no la incluye.
+- Consulta limitada por sucursal; confidenciales solo tras permiso explícito y ausentes tras revocarlo; consulta no puede escribir.
+- Edición conserva la foto y los antecedentes; duplicado409 y ficha incompleta400 conservan el estado.
+- Corrección compartida sin confirmar409, confirmación con estado observado200, motivos anteriores conservados y otros campos/confidenciales intactos. El caso de dos ediciones desactualizadas se probó localmente, no se atribuye al recorrido AWS.
+- Persona sigue listada tras salida; auditoría no copia el contenido privado ficticio.
+
+ResultadoPASS y limpiezaPASS: se eliminaron únicamente cuentas, sucursales y expediente ficticios creados por el recorrido. Auditoría inmutable conservada. Cuenta y expediente del propietario no modificados. Registro sanitizado: [resultado remoto](registro-completo-aws-2026-12-23.md). El script privado está excluido de Git y del despliegue; no se publicó ningún secreto.
+
+Después de publicar: AWS FREE/ACTIVE; accesoHTTP y WAF nulos; log de base habilitado sin cambio. Cuatro migraciones aplicadas, cero pendientes, backendREADY. Esta corrección no agrega migraciones.
+
+Límites: navegador real del propietario no disponible; interfaz comprobada en Chrome aislado local y backend publicado mediante HTTP autenticado. No se restauró la base real ni se certifica autenticidad de firmas. Permanecen L61/L62/L64 no bloqueantes; detalles en revisión. El expediente previo incompleto permanece legible en Personas/Todas las sucursales; al editarlo se exige elegir sucursal y completar o justificar la ficha.

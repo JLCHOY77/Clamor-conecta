@@ -60,3 +60,5 @@ Tres revisores nuevos recibieron contrato humano, spec/alcance aprobado, SHA/del
 `recovery-result passed` quedó ligado a dffd9ab y cerró L60. L63 también fixed: envío real de la casilla y snapshot exacto observado por Chrome y revisores. Q5 se cierra bajo la autorización previa de corregir, verificar y publicar. Permanecen no bloqueantes L61 (cobertura del plazo5s), L62 (detalle tardío al paginar) y L64 (papel uniforme con borde parcial aceptable como firma). Se conservan explícitos para seguimiento; no se ampliaron las correcciones autorizadas.
 
 Cierre de esta entrega: **APPROVE WITH NITS**,0 bloqueos abiertos. Fuente de despliegue funcional dffd9ab; la documentación posterior no cambia runtime. Pendiente comprobación real en preview; no atribuir al panel evidencia de AWS ni autenticidad legal de las firmas.
+
+Publicación posterior verificada: jicvmp0en0SUCCEEDED y recorridoAWS con fixturesPASS, limpiezaPASS. No se modificó la fuente funcional después de dffd9ab. Evidencia independiente del panel en `../verifications/registro-completo-2026-12-23.md`.

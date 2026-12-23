@@ -19,3 +19,6 @@ Rondas1/2 completadas con12 grupos confirmados no bloqueantes, corregidos. Suite
 
 ## Estado vigente
 Recuperación dffd9ab aprobada; L60 y L63 fixed.168/168 locales, tipos/build/diffcheck verdes. Quedan L61/L62/L64 como seguimientos no bloqueantes. Siguiente: push de la misma rama y previewOhio, seguido de comprobación AWS con fixtures propios y auditoría inmutable conservada. No se modifica la cuenta ni el expediente real.
+
+## Entrega completada
+GitHub actualizado en la rama autorizada y PR1 abierta. AmplifypreviewOhio: jicvmp0en0SUCCEEDED, fuente dffd9ab, checkout4533333. RecorridoAWS completoPASS y limpiezaPASS con auditoría conservada; cuenta y expediente reales intactos. AWSFREE/ACTIVE, cuatro migraciones aplicadas, cero pendientes. Ver verificación y log sanitizado. Siguiente: propietario recarga la página y completa el expediente histórico desde Personas/Todas las sucursales. L61/L62/L64 siguen documentados como no bloqueantes.

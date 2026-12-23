@@ -1,16 +1,25 @@
-TRABAJO ACTUAL — REGISTRO COMPLETO Y VISIBILIDAD
-RECUPERACIÓN VALIDADA — fuente dffd9ab15a24ac97374deff9a68e50b4e03956eb.
-168/168, tipos/build y tres revisores independientes verdes. L60 y L63 fixed.
-Usuario autorizó corregir, verificar y publicar; no volver a pedir aprobación.
-Q5 cerrada. Sin cuarta ronda ordinaria. L61/L62/L64 son seguimientos no bloqueantes.
-Siguiente: push migracion-amplify/PR1 y deploy de fuente previewOhio autorizados;
-comprobar AWS con .local-tools/registration-preview-smoke.mjs (todavía NO ejecutado).
-No main, producción, plan de pago ni cambiar contraseña. Preservar expediente real.
-Registro/edición con ficha PDF completa, campos obligatorios o excepción justificada,
-sucursal explícita obligatoria, tarjeta operable y Personas visible sin visita.
-Evidencia:02-DOCS/wiki/sdd/verifications/registro-completo-2026-12-23.md.
-Revisiones:02-DOCS/wiki/sdd/reviews/registro-completo.md.
-La vista previa aún sirve la versión anterior hasta confirmar despliegueSUCCEEDED.
+CLAMOR CONECTA — REGISTRO COMPLETO PUBLICADO 23-12-2026
+Vista previa: https://preview-huw3--clamor-conecta.amplify.app
+Fuente funcional dffd9ab15a24ac97374deff9a68e50b4e03956eb. Checkout4533333.
+AmplifyOhio/preview: jicvmp0en0SUCCEEDED. AWSFREE/ACTIVE.
+168/168 pruebas, tipos/build y tres revisores independientes verdes.
+Recuperación única aprobada: L60 y L63 fixed; no reabrir ronda4.
+RecorridoAWS completoPASS y limpiezaPASS; auditoría inmutable conservada.
+Cuenta, contraseña y expediente real del propietario intactos.
+PDF completo, campos obligatorios o excepción justificada y sucursal obligatoria.
+Tarjeta Personas registradas operable; Personas incluye ficha sin visita.
+Para el expediente antiguo: Personas > Todas las sucursales > Editar;
+elegir sucursal y completar o justificar campos. No se asignó ni inventó ficha.
+
+GitHub: https://github.com/JLCHOY77/Clamor-conecta/pull/1
+Rama migracion-amplify; PR1 abierta. No merge a main ni producción.
+Evidencia:02-DOCS/wiki/sdd/verifications/registro-completo-2026-12-23.md
+Revisión:02-DOCS/wiki/sdd/reviews/registro-completo.md
+Seguimientos no bloqueantes: L61 cobertura del plazo5s; L62 cancelar detalle al
+paginar; L64 papel uniforme con borde parcial como firma. No certificar autenticidad.
+Pruebas UI en Chrome local aislado; HTTP autenticado en AWS. CUA propietario no disponible.
+No ejecutar scripts antiguos de contraseña ni volver a emitir clave temporal.
+Cuatro migraciones aplicadas, cero pendientes; backendREADY.
 
 --- Registro de la publicación anterior (estado histórico) ---
 CLAMOR CONECTA — ESTADO 23-12-2026
