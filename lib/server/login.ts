@@ -29,8 +29,7 @@ async function body(request:Request){
  try{for(;;){const next=await reader!.read();if(next.done)break;size+=next.value.length;if(size>4096){await reader!.cancel();fail(413,'La solicitud de acceso es demasiado grande.');}chunks.push(next.value);}}finally{reader!.releaseLock();}
  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{fail(400,'Solicitud inválida.');}
 }
-async function resolveAccount(identifier:string):Promise<{email:string;allowed:boolean;identityId?:string}>{
- const value=identifier.toLowerCase();
+async function resolveAccount(value:string):Promise<{email:string;allowed:boolean;identityId?:string}>{
  const owner=process.env.CLAMOR_OWNER_EMAIL?.trim().toLowerCase(),alias=ownerUsername()?.toLowerCase();
  const ownerAlias=!!owner&&!!alias&&value===alias;
  const row=await first(ownerAlias?'SELECT email,username,active,identity_id FROM users WHERE lower(email)=?':value.includes('@')?'SELECT email,username,active,identity_id FROM users WHERE lower(email)=?':'SELECT email,username,active,identity_id FROM users WHERE lower(username)=?',[ownerAlias?owner:value]);
@@ -41,14 +40,16 @@ async function resolveAccount(identifier:string):Promise<{email:string;allowed:b
  if(owner&&(ownerAlias||value===owner)&&!await first("SELECT id FROM settings WHERE id='main'"))return {email:owner,allowed:true};
  return {email:value,allowed:false};
 }
-async function limitAttempts(account:string){
- await withTransaction(async()=>{
+async function limitAttempts(identifier:string){
+ const allowed=await withTransaction(async()=>{
   await query('DELETE FROM private.login_attempts WHERE expires_at<=now()');
-  for(const [key,max,seconds] of [['global',200,60],['account:'+createHash('sha256').update(account).digest('hex'),20,900]] as const){
-   const [row]=await query('INSERT INTO private.login_attempts(key,attempts,expires_at) VALUES($1,1,now()+$2*interval \'1 second\') ON CONFLICT(key) DO UPDATE SET attempts=LEAST(private.login_attempts.attempts+1,$3) RETURNING attempts',[key,seconds,max+1]);
-   if(row.attempts>max)fail(429,'Demasiados intentos. Espera unos minutos antes de volver a intentar.');
+  for(const [key,max,seconds] of [['global',200,60],['identifier:'+createHash('sha256').update(identifier).digest('hex'),10,900]] as const){
+   const [row]=await query('INSERT INTO private.login_attempts(key,attempts,expires_at) VALUES($1,1,now()+$2*interval \'1 second\') ON CONFLICT(key) DO UPDATE SET attempts=private.login_attempts.attempts+1 WHERE private.login_attempts.attempts<$3 RETURNING attempts',[key,seconds,max]);
+   if(!row)return false;
   }
+  return true;
  });
+ if(!allowed)fail(429,'Demasiados intentos. Espera unos minutos antes de volver a intentar.');
 }
 function legacyNames(request:Request,backend:string){
  const host=new URL(backend).hostname.split('.')[0];
@@ -67,12 +68,12 @@ export async function login(request:Request,fetcher:typeof fetch=fetch):Promise<
   if(!payload||typeof payload!=='object'||Array.isArray(payload)||typeof payload.identifier!=='string'||typeof payload.password!=='string')fail(400,'Solicitud inválida.');
   const identifier=payload.identifier.trim();
   if(!identifier||identifier.length>254||payload.password.length<1||payload.password.length>128)fail(400,'Solicitud inválida.');
-  const account=await resolveAccount(identifier);
-  await limitAttempts(account.email);
+  const normalized=identifier.toLowerCase();
+  await limitAttempts(normalized);
+  const account=await resolveAccount(normalized);
   // An unknown/disabled account still follows the provider's credential-check path.
   const email=account.allowed?account.email:'unassigned-login@invalid.example';
   const upstream=await providerRequest(fetcher,config.url+'/auth/sign-in/email',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json',apikey:config.key,Origin:requestOrigin},body:JSON.stringify({email,password:payload.password})});
-  if(upstream.status===429)fail(429,'Demasiados intentos. Espera unos minutos antes de volver a intentar.');
   if(upstream.status>=500)fail(503,'Servicio de acceso no disponible.');
   const result:any=await upstream.json().catch(()=>null);
   if(!upstream.ok||!account.allowed||result?.user?.emailVerified!==true||result?.user?.email?.toLowerCase()!==account.email||(account.identityId&&result?.user?.id!==account.identityId))fail(401,invalid);
@@ -97,7 +98,7 @@ export async function logout(request:Request,fetcher:typeof fetch=fetch):Promise
   if(legacy)sessions.add((config.secure?nativeNames[0]:nativeNames[2])+'='+legacy);
   for(const cookie of sessions){
    const upstream=await providerRequest(fetcher,config.url+'/auth/sign-out',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json',apikey:config.key,Origin:requestOrigin,Cookie:cookie},body:'{}'});
-   if(!upstream.ok&&upstream.status!==401)fail(503,'No se pudo cerrar la sesión. Intenta nuevamente.');
+   if(!upstream.ok)fail(503,'No se pudo cerrar la sesión. Intenta nuevamente.');
   }
   const response=json({ok:true});clearSessionCookies(response,request,config.url,config.secure);return response;
  }catch(error){return errorResponse(error);}

@@ -284,17 +284,24 @@ export async function restoreFromBytes(bytes:Uint8Array, reason:string, u:AppUse
     // A backup is data, not authorization to recover credentials or reactivate old operators.
     await stmt('UPDATE users SET active=0,can_export=0 WHERE id<>?',[u.id]).run();
     const userMap=new Map<string,string>();
+    const userWrites: ReturnType<typeof stmt>[]=[];
     for(const r of data.users){
       const email=r.email.toLowerCase().trim();
       const existing=await first('SELECT id FROM users WHERE lower(email)=?',[email]);
-      if(existing){userMap.set(r.id,existing.id);continue;}
+      if(existing?.id===u.id){userMap.set(r.id,u.id);continue;}
       const accessName=username(r.username,false);
-      if(accessName&&await first('SELECT id FROM users WHERE lower(username)=?',[accessName.toLowerCase()]))fail(400,'Un nombre de acceso del respaldo ya está asignado en este sistema.');
+      if(accessName&&await first('SELECT id FROM users WHERE lower(username)=? AND id IS DISTINCT FROM ?',[accessName.toLowerCase(),existing?.id??null]))fail(400,'Un nombre de acceso del respaldo ya está asignado en este sistema.');
+      if(existing){
+        if(Object.hasOwn(r,'username'))userWrites.push(stmt('UPDATE users SET username=? WHERE id=?',[accessName,existing.id]));
+        userMap.set(r.id,existing.id);
+        continue;
+      }
       let id=r.id;
       if(await first('SELECT id FROM users WHERE id=?',[id]))id=uid();
-      await stmt('INSERT INTO users(id,email,username,name,role,active,can_export,identity_id,created_at,updated_at) VALUES(?,?,?,?,?,0,0,NULL,?,?)',[id,email,accessName,r.name,r.role,r.created_at,r.updated_at]).run();
+      userWrites.push(stmt('INSERT INTO users(id,email,username,name,role,active,can_export,identity_id,created_at,updated_at) VALUES(?,?,?,?,?,0,0,NULL,?,?)',[id,email,accessName,r.name,r.role,r.created_at,r.updated_at]));
       userMap.set(r.id,id);
     }
+    await db().batch(userWrites);
     // Preserve assignments for reference, but confidential grants must be explicitly reassigned.
     for(const r of data.user_branches) await stmt('INSERT INTO user_branches(id,user_id,branch_id,can_view_confidential) VALUES(?,?,?,0) ON CONFLICT(user_id,branch_id) DO NOTHING',[uid(),userMap.get(r.user_id),r.branch_id]).run();
     for(const r of data.people) await stmt('INSERT INTO people(id,first_name,last_name,cedula,normalized_cedula,search_text,birth_date,declared_age,age_declared_at,occupation,notes,photo_key,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[r.id,r.first_name,r.last_name,r.cedula,cedNorm(r.cedula),norm(r.first_name+' '+r.last_name+' '+r.cedula+' '+r.occupation),r.birth_date||null,r.declared_age??null,r.age_declared_at||null,r.occupation,r.notes||'',r.photo_key||null,r.created_at,r.updated_at]).run();

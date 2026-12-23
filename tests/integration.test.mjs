@@ -81,6 +81,12 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       const saved=await action('user.save',payload);assert.equal(saved.status,200,JSON.stringify(saved));
       assert.equal((await action('user.save',{...payload,email:'different@example.test',username:'operador_alias'})).status,409);
       assert.equal((await action('user.save',{...payload,username:'has spaces'})).status,400);
+      const listed=await json('/api/data?view=users');assert.equal(listed.status,200);
+      const listedUser=listed.data.rows.find(u=>u.id===saved.data.id);
+      assert.equal(listedUser.username,payload.username);
+      assert.equal((await action('user.save',{...listedUser,active:0})).status,200);
+      const updated=(await json('/api/data?view=users')).data.rows.find(u=>u.id===saved.data.id);
+      assert.equal(updated.username,payload.username);assert.equal(updated.active,0);
     });
     await t.test('AC1: expediente válido y cédula normalizada única',async()=>{
       person=await savePerson();assert.ok(person);

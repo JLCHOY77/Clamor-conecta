@@ -82,7 +82,7 @@ export async function data(u: AppUser, q: URLSearchParams, unpaged = false) {
     else if (view === 'users') {
         if (u.role !== 'admin')
             fail(403, 'Requiere administrador.');
-        const search=q.get('q')?.trim();sql = 'SELECT id,email,name,role,active,can_export FROM users'+(search?` WHERE lower(name||' '||email) LIKE ?`:'')+' ORDER BY name,id';if(search)args=['%'+search.toLowerCase()+'%'];
+        const search=q.get('q')?.trim();sql = 'SELECT id,email,username,name,role,active,can_export FROM users'+(search?` WHERE lower(name||' '||email) LIKE ?`:'')+' ORDER BY name,id';if(search)args=['%'+search.toLowerCase()+'%'];
     }
     else
         fail(400, 'Vista inválida.');

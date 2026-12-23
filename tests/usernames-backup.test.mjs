@@ -27,4 +27,27 @@ test('respaldo conserva alias, acepta formato anterior y protege el alias del ad
  assert.equal((await restore(structuredClone(backup))).status,200);
  other=(await server.pool.query("SELECT * FROM users WHERE id='other'")).rows[0];assert.equal(other.username,'OPERADOR_1');assert.equal(other.active,0);assert.equal(other.identity_id,null);
  assert.equal((await server.pool.query("SELECT username FROM users WHERE id='owner'")).rows[0].username,'CURRENT_OWNER');
+
+ const existing=async()=>(await server.pool.query("SELECT id,username,active,can_export,identity_id FROM users WHERE email='other@example.test'")).rows[0];
+ await t.test('un mismo correo conserva identidad y recibe el alias respaldado',async()=>{
+  await server.pool.query("UPDATE users SET id='local-other',username=NULL,active=1,can_export=1,identity_id='verified-other' WHERE id='other'");
+  assert.equal((await restore(structuredClone(backup))).status,200);
+  assert.deepEqual(await existing(),{id:'local-other',username:'OPERADOR_1',active:0,can_export:0,identity_id:'verified-other'});
+  await server.pool.query("UPDATE users SET username='LOCAL_OTHER' WHERE id='local-other'");
+  assert.equal((await restore(legacy)).status,200);
+  assert.equal((await existing()).username,'LOCAL_OTHER');
+  assert.equal((await restore(structuredClone(backup))).status,200);
+  assert.equal((await existing()).username,'OPERADOR_1');
+  const withoutAlias=structuredClone(backup);
+  withoutAlias.data.users.find(u=>u.id==='other').username=null;
+  assert.equal((await restore(withoutAlias)).status,200);
+  assert.equal((await existing()).username,null);
+ });
+ await t.test('un alias en conflicto cancela toda la restauración para un correo existente',async()=>{
+  await server.pool.query("UPDATE users SET username='LOCAL_OTHER',active=1,can_export=1 WHERE email='other@example.test'");
+  const before=await existing();
+  await assert.rejects(restore(conflict),e=>e.status===400);
+  assert.deepEqual(await existing(),before);
+  assert.equal((await server.pool.query("SELECT username FROM users WHERE id='owner'")).rows[0].username,'CURRENT_OWNER');
+ });
 });

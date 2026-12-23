@@ -4,7 +4,7 @@ Base f608bc9, rama migracion-amplify. Requisito y JLCHOY77 confirmados por usuar
 - [review-after] Q1 — Formato ASCII3-32, sin distinción de mayúsculas; ayuda visible en el formulario.
 - [review-after] Q2 — Cuentas históricas sin alias mantienen acceso por correo; administrador asigna al editar.
 ## Estado
-Especificación y plan preparados bajo ejecución automática. Implementación y comprobaciones pendientes.
+Especificación y plan aprobados bajo ejecución automática. Código inicial completo; revisión independiente en curso antes de publicar.
 
 ## Preparación y verificación de contexto
 Spec gate PASS. Usuario JLCHOY77 confirmado expresamente. Propietario ya verificó correo; no hay inicialización ni personas en preview. T1 delegado como una sola unidad acoplada; raíz conserva documentación y comprobaciones cloud. Panel de tres lentes pendiente del diff verde.
@@ -16,3 +16,13 @@ Spec gate PASS. Usuario JLCHOY77 confirmado expresamente. Propietario ya verific
 - Límites persistentes:20 intentos/cuenta/15min y200 globales/min; proveedor todavía no comprobado con las nuevas rutas en AWS.
 - Evidencia temporal: /private/tmp/clamor-username-{tests,typecheck,build,status}.log.
 - Riesgo previsto2; panel independiente del incremento contra f608bc9 pendiente.
+
+## Ronda 1 — Revisión de 63cd5ee
+10 observaciones de tres lentes, agrupadas en7 defectos únicos should-fix;0 blockers. Los7 confirmados independientemente antes de modificar código. Panel registrado en63cd5ee; L32–L38. Correcciones delegadas como una sola unidad; raíz conserva documentación. Evidencia en reviews/acceso-usuario.md.
+
+Corrección prevista: aproximadamente250 líneas de código/pruebas, además de documentación. El sello no está habilitado; se conserva el SHA y un archivo del diff como referencia. La revisión de la ronda2 se limitará a lo cambiado desde63cd5ee.
+
+F5 exige separar cuotas de alias/correo para no revelar su correspondencia por respuestas429. El plan pasa de20/cuenta a10/identificador presentado (normalizado)/15min, con200 globales/min. Mantiene la protección de intentos y el criterio AC4; sustituir la prueba que exigía una cuota compartida por comprobaciones de límites e independencia.
+
+## Correcciones completas
+Siete hallazgos corregidos,125/125 pruebas aprobadas; tipos/compilación/diff correctos. Mutaciones dirigidas F7/F8/F9 fallan y originales restaurados pasan. Incremento173 líneas funcionales/de pruebas, menor al presupuesto250. Próximo: congelar fuente y revisión2 del incremento.

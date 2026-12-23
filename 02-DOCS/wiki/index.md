@@ -20,3 +20,4 @@
 
 - [Acceso por nombre de usuario](sdd/specs/acceso-usuario.md)
 - [Plan de acceso por usuario](sdd/plans/acceso-usuario.md)
+- [Revisión de acceso por usuario](sdd/reviews/acceso-usuario.md)
