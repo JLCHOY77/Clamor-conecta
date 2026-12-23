@@ -40,3 +40,9 @@ Réplica exacta del escaneo original, documentos rellenables, firma electrónica
 El equipo copia datos manualmente y no dispone de una ficha preparada para firmas en papel.
 ## The cheapest alternative
 Imprimir la pantalla actual deja secciones cerradas y controles, no entrega un PDF completo ni espacios de firma adecuados.
+
+## Clarifications — revisión de evidencia 2026-12-23
+El aviso de criterio recurrente AC2/AC3 se revisó con clarify. Se mantienen íntegros los criterios y límites aprobados; ningún permiso, requisito o escenario se excluye para aprobar. La prueba de AC2 debe asociar cada motivo con su campo y descargar contenido distinto desde ambas sucursales. AC3 debe medir texto dentro de A4 en encabezado y cuerpo, y conservar separaciones entre palabras. AC4 debe comprobar espacio libre por encima de las cinco líneas, además del trazo y la etiqueta. Las variantes incorrectas se prueban en copias temporales; geometría y render visual se complementan. Son métodos de demostración de los criterios ya aprobados.
+
+- [assumed] Los saltos y espacios repetidos del nombre de sucursal se muestran como un espacio en el encabezado, conservando todas sus palabras y el nombre original en la base. Los párrafos de los campos mantienen sus saltos. Base: AC3 pide un encabezado legible sin ocultar contenido; no pide reproducir espacios de metadata. Revisar después, sin bloqueo en modo automático.
+- Q1/Q2 previos validados: permisos acumulativos, datos guardados y A4 continúan. Fuente con respaldo de impresión validada por caso fuera del alfabeto; no se añade integración externa. Sin preguntas abiertas que cambien el alcance.

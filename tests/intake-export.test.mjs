@@ -34,6 +34,9 @@ function signatureLines(document){
     page.texts.some(caption=>caption.text==='Espacio para firma manuscrita'&&caption.y<text.y&&text.y-caption.y<18))
   ).map(line=>({page:index,...line})));
   assert.equal(matches.length,1,`una línea visible dentro del papel para ${label}`);matched.push(JSON.stringify(matches[0]));
+  const line=matches[0],page=document.pages[line.page];
+  assert.ok(line.y1+36<=page.height,'el espacio manuscrito cabe en la página');
+  assert.equal(page.texts.some(text=>text.text.trim()&&text.x<line.x2&&text.x+text.width>line.x1&&text.y+text.size>line.y1-.01&&text.y<line.y1+36),false,`espacio libre de texto sobre la línea de ${label}`);
  }
  assert.equal(new Set(matched).size,5,'las cinco firmas tienen trazos distintos');
 }
@@ -118,12 +121,18 @@ test('exportación de ficha guardada por sucursal, PDF e impresión',async t=>{
   const html=await(await exportIntake(request('print'),admin)).text();
   const document=await inspectPdf(new Uint8Array(await(await exportIntake(request(),admin)).arrayBuffer()));
   for(const marker of ['TELEFONO-HISTORICO-SIN-CONTACTO','FAMILIAR-HISTORICO','EDAD-HISTORICA-SIN-CONTACTO']){assert.ok(html.includes(marker),marker+' HTML');assert.ok(document.text.includes(marker),marker+' PDF');}
+  for(const [label,marker]of [['Madre · Teléfono / celular','TELEFONO-HISTORICO-SIN-CONTACTO'],['Padre','FAMILIAR-HISTORICO'],['Padre · Edad','EDAD-HISTORICA-SIN-CONTACTO']]){
+   assert.ok(html.includes(`<p class="label">${label}</p><p>No dispone: ${marker}</p>`),'motivo HTML junto a '+label);
+   assert.ok(document.text.includes(label+'\nNo dispone: '+marker),'motivo PDF junto a '+label);
+  }
  });
  await t.test('70 separadores Unicode se paginan antes de dibujar',async()=>{
   const address='Referencia'+('\u2028'.repeat(70))+'Final';
   await pool.query('UPDATE intakes SET general_json=$1 WHERE id=$2',[JSON.stringify({...general,address}),'intake']);
   const bytes=new Uint8Array(await(await exportIntake(request(),admin)).arrayBuffer()),document=await inspectPdf(bytes);withinPaper(document);signatureLines(document);
-  const text=document.text.replace(/\s+/g,' ');for(const marker of ['Referencia','Final'])assert.ok(text.includes(marker),marker);
+  const first=document.pages.findIndex(page=>page.texts.some(item=>item.text==='Referencia'));
+  const last=document.pages.findIndex(page=>page.texts.some(item=>item.text==='Final'));
+  assert.ok(first>=0&&last>first,'los saltos separan las palabras y continúan en otra página');
   if(process.env.CLAMOR_INTAKE_ARTIFACTS)await writeFile('/private/tmp/clamor-ficha-separators.pdf',bytes);
  });
  await t.test('los demás separadores de línea y tabuladores conservan sus textos',async()=>{
@@ -131,6 +140,24 @@ test('exportación de ficha guardada por sucursal, PDF e impresión',async t=>{
   await pool.query('UPDATE intakes SET general_json=$1 WHERE id=$2',[JSON.stringify({...general,address}),'intake']);
   const document=await inspectPdf(new Uint8Array(await(await exportIntake(request(),admin)).arrayBuffer()));withinPaper(document);
   assert.ok(bodyText(document).includes('PARRAFO SIGUIENTE LINEA VERTICAL FORMULARIO CRLF CR TAB FIN-SEPARADORES'));
+ });
+ await t.test('el encabezado conserva todas las palabras de sucursal sin desplazar el contenido',async()=>{
+  try{
+   for(const separator of ['\u2028','\u0085','\v']){
+    const name='Central'+separator.repeat(34)+'Norte\nÁrea'+separator.repeat(32)+'Final';
+    await pool.query('UPDATE branches SET name=$1 WHERE id=$2',[name,'central']);
+    await pool.query('UPDATE intakes SET general_json=$1 WHERE id=$2',[JSON.stringify(general),'intake']);
+    const html=await(await exportIntake(request('print'),admin)).text();
+    const bytes=new Uint8Array(await(await exportIntake(request(),admin)).arrayBuffer()),document=await inspectPdf(bytes);
+    withinPaper(document);signatureLines(document);
+    for(const text of ['Sucursal: Central Norte Área Final','Ana María','DEMO-FICHA'])assert.ok(document.text.includes(text),text);
+    assert.ok(html.includes('Sucursal: Central Norte Área Final'));
+    assert.equal((await pool.query('SELECT name FROM branches WHERE id=$1',['central'])).rows[0].name,name,'exportar no cambia el nombre guardado');
+    if(process.env.CLAMOR_INTAKE_ARTIFACTS&&separator==='\u2028')await writeFile('/private/tmp/clamor-ficha-header.pdf',bytes);
+   }
+  }finally{
+   await pool.query('UPDATE branches SET name=$1 WHERE id=$2',['Central','central']);
+  }
  });
  await t.test('una exportación concurrente con un guardado conserva una sola versión',async()=>{
   const initial=registration('central',{cedula:'DEMO-SNAPSHOT',occupation:''});initial.general.exceptions.occupation=exception('Ocupación sin declarar');

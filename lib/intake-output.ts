@@ -50,5 +50,6 @@ export function intakeOutput(person:Record<string,unknown>,branch:string,record:
   const data=record.confidential!;
   groups.splice(5,0,{title:'Información confidencial',fields:confidentialFields.filter(item=>!item.legacy||data[item.key]||data.exceptions?.[item.key]).map(item=>({label:item.label,value:valueWithReason(data[item.key],data.exceptions,item.key)}))});
  }
- return {branch,groups,photo,logo,confidential};
+ // Branch names are compact header metadata; body paragraphs keep their own line breaks.
+ return {branch:branch.replace(/[\s\u0085]+/gu,' ').trim(),groups,photo,logo,confidential};
 }

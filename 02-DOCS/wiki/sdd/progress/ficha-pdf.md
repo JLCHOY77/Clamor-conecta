@@ -2,6 +2,7 @@
 Base714513f. Promoción desde FTD a ASDD por dos formatos y límite de exportación de datos privados. Petición y modo automático vigentes; spec/plan preparados antes del código.
 ## Decision queue
 - [review-after] Q1 — can_export y permiso de lectura confidencial se aplican acumulativamente; supuesto consistente con controles existentes.
+- [review-after] Q3 — nombre de sucursal compacto en encabezado, conserva palabras y valor guardado; párrafos de campos mantienen saltos.
 - [review-after] Q2 — A4 con datos guardados, cinco líneas y firma existente si la hay; no réplica exacta ni contrato inventado.
 ## Estado
 Contrato fijado. Servidor e interfaz con propiedad separada; raíz gestiona fuente local y verificación visual. Pendiente implementación y evidencia.
@@ -33,3 +34,8 @@ L65-L67: RED causal reproducido antes de corregir. Excepciones familiares histó
 L68-L70: el inspector lee contenido, geometría y fuentes del PDF final. Variantes aisladas sin líneas, con texto truncado o marcador privado indebido fallan en sus aserciones; el original pasa. Chrome completa descargaB y valida URL/contenido; variante que siempre pideA falla en branch_id y original50/50pasa. No cambios de aplicación requeridos por las tres brechas de cobertura.
 
 Las páginas renderizadas del PDF normal7p, largo8p y general6p no cambian visualmente tras las correcciones. Extracción independiente sigue confirmando cinco espacios y ausencia de privados sin permiso. El caso con70separadores produce9páginas, conserva Referencia/Final y ningún texto queda fuera de A4; páginas1-3 inspeccionadas para ese caso adicional. Presupuesto de correcciones de fuente/pruebas dentro de400líneas. Pendiente paneldelta y despliegue.
+
+## Ronda2 y corrección final
+L71-L75 confirmados independientemente:1defecto de encabezado y4brechas de regresión;0blockers. Encabezado con separadores: RED texto fuera del papel, GREEN11/11 y PDF7páginas visible con nombre completo. Inspección visual de primera página y extracción de identidad/número de ficha pasan. Aserciones de espacio manuscrito, atribución familiar, separadores y selección de ambas sucursales reforzadas. Clarify conserva criterios, amplía evidencia y registra Q3 como supuesto review-after. Solo resta ronda3 sobre este delta, sin reabrir alcance.
+
+Verificación final de fuente:183/183,0omitidas; tipos/build/diff correctos. Las cuatro variantes incorrectas nuevas fallan causalmente y original pasa. L71-L75fixed en ledger. Archivos de fuentes/logo incluidos en compute. Pendiente ronda3; cero bloqueos en cola.

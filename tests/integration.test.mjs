@@ -216,10 +216,13 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
           await enter();assert.equal(await pdf.isDisabled(),true);assert.equal(await print.isDisabled(),true);
           await choose(a.id);assert.equal(await pdf.isEnabled(),true);assert.equal(await print.isEnabled(),true);
           await pdf.scrollIntoViewIfNeeded();await page.screenshot({path:'/private/tmp/clamor-ficha-buttons.png',animations:'disabled'});
-          const downloadEvent=page.waitForEvent('download');await pdf.click();const download=await downloadEvent;
+          const downloadEvent=page.waitForEvent('download'),firstRequest=page.waitForRequest(r=>r.url().includes('/api/intake/export?')&&new URL(r.url()).searchParams.get('format')==='pdf');
+          await pdf.click();const download=await downloadEvent,requestedFirst=await firstRequest;
+          assert.equal(new URL(requestedFirst.url()).searchParams.get('branch_id'),a.id,'La primera descarga utiliza la sucursal seleccionada');
           assert.equal(download.suggestedFilename(),'ficha-de-ingreso.pdf');
           const bytes=await readFile(await download.path());assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
           assert.ok((await PDFDocument.load(bytes)).getPageCount()>1);
+          const firstDocument=await inspectPdf(bytes);assert.ok(firstDocument.text.includes('PDF-SUCURSAL-A'));assert.ok(!firstDocument.text.includes('PDF-SUCURSAL-B'));
           let release,finish;const held=new Promise(resolve=>{release=resolve;}),delivered=new Promise(resolve=>{finish=resolve;});
           await page.route('**/api/intake?*',async route=>{
             if(new URL(route.request().url()).searchParams.get('branch_id')!==b.id)return route.continue();
