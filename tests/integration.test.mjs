@@ -98,6 +98,8 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       try {
         const filtered=(await json('/api/data?view=people&branch='+branch)).data;
         assert.deepEqual(filtered.rows.map(row=>row.id).filter(id=>id.startsWith('reg-')).sort(),['reg-exit','reg-intake']);
+        assert.deepEqual(filtered.rows.find(row=>row.id==='reg-intake').intake_branches,[{id:branch,name:state.branches[0].name}]);
+        assert.deepEqual(filtered.rows.find(row=>row.id==='reg-exit').intake_branches,[]);
         assert.equal((await json('/api/data?view=people&person=reg-void')).data.total,1);
         assert.equal((await json('/api/data?view=present&branch='+branch)).data.total,0);
       } finally {
@@ -143,11 +145,43 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
         await card.press('Enter');
         assert.equal(await page.getByLabel('Filtrar por sucursal',{exact:true}).inputValue(),'');
         await page.getByRole('button',{name:'Ver expediente de Histórica Ficticia',exact:true}).waitFor();
+        assert.equal(await page.getByRole('row').filter({hasText:'HISTORICA-1'}).getByRole('cell').nth(5).innerText(),'—');
         await page.getByText(`1–1 de ${count} registros`,{exact:true}).waitFor();
         await page.getByRole('button',{name:'Inicio',exact:true}).click();
         await page.getByRole('button',{name:/Personas registradas/}).click();
         await page.getByRole('heading',{name:'Personas',exact:true}).waitFor();
         if(process.env.CLAMOR_REG_UI_CAPTURE)await page.screenshot({path:join(process.env.CLAMOR_REG_UI_CAPTURE,'personas.png'),animations:'disabled'});
+      });
+      await t.test('Sucursal muestra fichas sin ingreso y prioriza el ingreso activo',async()=>{
+        const a=state.branches.find(b=>b.name==='Central'),b=state.branches.find(b=>b.name==='San Miguelito');
+        const payload=registration(a.id,{first_name:'Sucursal',last_name:'Ficticia',cedula:'REG-SUCURSAL-UI'});
+        const created=await action('person.save',payload);assert.equal(created.status,200);const id=created.data.id;
+        try{
+          await open();await page.getByRole('button',{name:'Personas',exact:true}).click();
+          await page.getByLabel('Buscar registros').fill('REG-SUCURSAL-UI');
+          await page.getByRole('columnheader',{name:'Sucursal',exact:true}).waitFor();
+          const row=page.getByRole('row').filter({hasText:'REG-SUCURSAL-UI'}),cell=row.getByRole('cell').nth(5);
+          await cell.getByText('Central',{exact:true}).waitFor();
+          assert.match(await cell.innerText(),/Central\s+Ficha$/);
+          assert.equal(await row.getByText('Fuera',{exact:true}).count(),1);
+          if(process.env.CLAMOR_REG_UI_CAPTURE)await page.screenshot({path:join(process.env.CLAMOR_REG_UI_CAPTURE,'sucursal-ficha.png'),animations:'disabled'});
+          assert.equal((await action('person.save',{...payload,id,branch_id:b.id})).status,200);
+          const refreshList=async()=>{const response=page.waitForResponse(r=>r.url().includes('/api/data?view=people'));await page.getByRole('button',{name:'Actualizar lista',exact:true}).click();await response;};
+          await refreshList();await cell.getByText('Central, San Miguelito',{exact:true}).waitFor();
+          assert.match(await cell.innerText(),/Fichas$/);
+          const entry=await action('visit.enter',{person_id:id,branch_id:b.id});assert.equal(entry.status,200);
+          await refreshList();await cell.getByText('Ingreso activo',{exact:true}).waitFor();
+          assert.match(await cell.innerText(),/^San Miguelito\s+Ingreso activo$/);
+          assert.equal(await row.getByText('Dentro',{exact:true}).count(),1);
+          assert.equal((await action('visit.exit',{id:entry.data.id})).status,200);
+          await refreshList();await cell.getByText('Central, San Miguelito',{exact:true}).waitFor();
+          assert.equal(await row.getByText('Fuera',{exact:true}).count(),1);
+        }finally{
+          await DB.prepare('DELETE FROM intake_confidential WHERE intake_id IN (SELECT id FROM intakes WHERE person_id=?)').bind(id).run();
+          await DB.prepare('DELETE FROM intakes WHERE person_id=?').bind(id).run();
+          await DB.prepare('DELETE FROM visits WHERE person_id=?').bind(id).run();
+          await DB.prepare('DELETE FROM people WHERE id=?').bind(id).run();
+        }
       });
       const ink=Buffer.alloc(24*24*4);
       for(let n=2;n<20;n++){
@@ -748,6 +782,10 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       const p=await savePerson({cedula:'BRANCH-1'});const v=await closedVisit(p,b.data.id,'2020-01-01T15:00:00.000Z','2020-01-01T16:00:00.000Z');
       assert.equal((await action('branch.save',{id:b.data.id,name:'Sucursal renombrada',active:1})).status,200);
       const row=(await json('/api/data?view=visits&person='+p)).data.rows.find(x=>x.id===v);assert.equal(row.branch_name,'Sucursal renombrada');
+      assert.equal((await action('person.save',registration(b.data.id,{id:p,cedula:'BRANCH-1'}))).status,200);
+      assert.equal((await action('branch.save',{id:b.data.id,name:'Sucursal inactiva renombrada',active:0})).status,200);
+      const listed=(await json('/api/data?view=people&person='+p)).data.rows[0];
+      assert.deepEqual(listed.intake_branches.find(branch=>branch.id===b.data.id),{id:b.data.id,name:'Sucursal inactiva renombrada'});
     });
     const scopedViewer={userId:'test-scoped-viewer',email:'scoped@example.test',displayName:'Consulta limitada',fullName:'Consulta limitada',emailVerified:true};
     let scopedViewerId,confidential,restrictedPerson;
@@ -758,11 +796,21 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       await closedVisit(confidential,state.branches[1].id,'2020-02-02T15:00:00.000Z',null);
       const visible=(await json('/api/data?view=people&person='+confidential,{},scopedViewer)).data.rows;assert.equal(visible.length,1);
       assert.equal(visible[0].status,'outside');for(const key of ['current_branch','current_branch_id','open_visit_id'])assert.equal(visible[0][key],null,key+' debe estar oculto');
+      assert.deepEqual(visible[0].intake_branches,[]);
       assert.equal((await json('/api/data?view=people&status=inside&person='+confidential,{},scopedViewer)).data.total,0);
       assert.equal((await json('/api/data?view=people&status=outside&person='+confidential,{},scopedViewer)).data.total,1);
       assert.equal((await json('/api/data?view=people&branch='+state.branches[1].id,{},scopedViewer)).status,403);
       const exported=await spreadsheet({report:'people',q:'Confidencial'},scopedViewer);assert.equal(exported.rows.length,1);
       assert.equal(exported.rows[0][exported.headers.indexOf('Estado')],'Fuera');assert.ok(!exported.rows.flat().includes(state.branches[1].name));
+      const localBranch=state.branches[0];
+      await action('person.save',registration(localBranch.id,{id:confidential,cedula:'SCOPE-1',first_name:'Confidencial'}));
+      const scoped=(await json('/api/data?view=people&person='+confidential,{},scopedViewer)).data.rows[0];
+      assert.deepEqual(scoped.intake_branches,[{id:localBranch.id,name:localBranch.name}]);
+      assert.equal(scoped.current_branch,null);
+      const adminRow=(await json('/api/data?view=people&person='+confidential)).data.rows[0];
+      assert.equal(adminRow.intake_branches.length,2);
+      const operatorRow=(await json('/api/data?view=people&person='+confidential,{},operator)).data.rows[0];
+      assert.deepEqual(operatorRow.intake_branches,[{id:localBranch.id,name:localBranch.name}]);
     });
     await t.test('AC5/9: consulta no accede a expediente ni foto exclusivamente ajenos',async()=>{
       restrictedPerson=await savePerson({cedula:'SECRET-1',first_name:'Solo otra sucursal'},state.branches[1].id);

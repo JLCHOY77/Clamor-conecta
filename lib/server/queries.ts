@@ -73,8 +73,13 @@ export async function data(u: AppUser, q: URLSearchParams, unpaged = false) {
     let sql = '', args: any[] = [];
     if (view === 'people') {
         const f = await filter(u, q, false);
-        const presence=u.role==='viewer'?scope(u):null;const select=presence?personSelect.replace(' LEFT JOIN branches b',' AND '+presence.sql+' LEFT JOIN branches b'):personSelect;sql = select + ' WHERE ' + f.where + ' ORDER BY ' + (q.get('sort') === 'created' ? 'p.created_at DESC,p.id' : 'lower(p.last_name),lower(p.first_name),p.id');
-        args = [...(presence?.args||[]),...f.args];
+        const sheets=scope(u,'sheet.branch_id');
+        const withSheets=personSelect.replace('SELECT p.*,',`SELECT p.*,
+          (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',branch.id,'name',branch.name) ORDER BY branch.name,branch.id),'[]'::jsonb)
+           FROM intakes sheet JOIN branches branch ON branch.id=sheet.branch_id
+           WHERE sheet.person_id=p.id AND ${sheets.sql}) AS intake_branches,`);
+        const presence=u.role==='viewer'?scope(u):null;const select=presence?withSheets.replace(' LEFT JOIN branches b',' AND '+presence.sql+' LEFT JOIN branches b'):withSheets;sql = select + ' WHERE ' + f.where + ' ORDER BY ' + (q.get('sort') === 'created' ? 'p.created_at DESC,p.id' : 'lower(p.last_name),lower(p.first_name),p.id');
+        args = [...sheets.args,...(presence?.args||[]),...f.args];
     }
     else if (view === 'visits' || view === 'present') {
         const qq = new URLSearchParams(q);
