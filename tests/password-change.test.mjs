@@ -9,11 +9,13 @@ const app = 'https://app.example.test';
 const backend = 'https://backend.example.test';
 const key = 'test-public-key';
 const native = '__Host-amplifygen3.session_token';
+const alternateNative = '__Secure-amplifygen3.session_token';
 const owner = { id: 'owner-id', email: 'owner@example.test', name: 'Propietario', emailVerified: true };
 const other = { id: 'other-id', email: 'other@example.test', name: 'Otra cuenta', emailVerified: true };
 const temporary = '  clave temporal  ';
 const permanent = '  clave nueva ñ  ';
 const cookieText = (value) => `${native}=${value}; Path=/; Secure; HttpOnly; Max-Age=28800`;
+const removeCookie = (name) => `${name}=; Path=/; Secure; HttpOnly; Max-Age=0`;
 const path = '/api/password-change';
 
 function request(url, { session = 'owner-session', method = 'GET', body, headers } = {}) {
@@ -50,7 +52,8 @@ function provider() {
     if (headers.get('apikey') !== key) return reject(401);
     const method = init?.method ?? 'GET';
     const cookie = headers.get('cookie') ?? '';
-    const token = cookie.startsWith(`${native}=`) ? cookie.slice(native.length + 1) : '';
+    const name = [native,alternateNative].find(name => cookie.startsWith(`${name}=`));
+    const token = name ? cookie.slice(name.length + 1) : '';
     const user = sessions.get(token);
     if (String(url) === backend + '/auth/get-session' && method === 'GET') {
       await onSession?.(token);
@@ -85,7 +88,14 @@ function provider() {
     password = next;
     for (const [id, session] of sessions) if (session.id === owner.id) sessions.delete(id);
     sessions.set(replacement, owner);
-    return Response.json(result, { headers: { 'Set-Cookie': cookieText(replacement) } });
+    const issuedCookie = cookieText(replacement);
+    const cookies = {
+      'rotation-cookies': [removeCookie(native),removeCookie(alternateNative),removeCookie(alternateNative),issuedCookie,removeCookie(alternateNative)],
+      'unexpected-cookie': [issuedCookie.replace(native,alternateNative)],
+      'empty-cookie': [issuedCookie,cookieText('')],
+      'zero-age-cookie': [issuedCookie,`${native}=nonempty; Max-Age=0`],
+    }[mode] ?? [issuedCookie];
+    return Response.json(result, { headers: cookies.map(value => ['Set-Cookie',value]) });
   };
   return {
     fetch, reset,
@@ -228,6 +238,31 @@ test('cambio obligatorio con PostgreSQL real y la frontera del proveedor', async
       await blocked(await request('/api/state'));
     }
     assert.equal(sdk.changeCount, 8);
+  });
+
+  await t.test('acepta la nueva sesión cuando Amplify envía borrados antes y después de su cookie', async () => {
+    await reset();
+    sdk.mode = 'rotation-cookies';
+    const result = await change();
+    assert.equal(result.status, 200, await result.clone().text());
+    assert.deepEqual(await result.json(), { ok: true });
+    assert.equal(sdk.changeCount, 1);
+    const liveCookies = result.headers.getSetCookie().map(value => parseSetCookie(value)).filter(cookie => cookie.value);
+    assert.deepEqual(liveCookies.map(({name,value}) => [name,value]), [[native,'new-session-1']]);
+    assert.equal((await request('/api/state')).status, 401);
+    assert.deepEqual(await status({session:'new-session-1'}), { required: false, ready: false });
+  });
+
+  await t.test('rechaza variantes inesperadas y solo considera borrado una cookie vacía con Max-Age 0', async () => {
+    for (const mode of ['unexpected-cookie','empty-cookie','zero-age-cookie']) {
+      await reset();
+      sdk.mode = mode;
+      const response = await change();
+      assert.equal(response.status, 503, mode);
+      assert.equal(response.headers.get('set-cookie'), null);
+      assert.equal(sdk.changeCount, 1);
+      await blocked(await request('/api/state', {session:'new-session-1'}));
+    }
   });
 
   await t.test('límite persistente por identidad, compartido entre las sesiones válidas', async () => {

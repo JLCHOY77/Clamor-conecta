@@ -31,3 +31,6 @@ SDK instalado documenta /auth/change-password y nueva sesión al usar revokeOthe
 
 ## Reversión
 Antes de emitir una clave real, la migración es aditiva y volver al código anterior no cambia contraseñas. Después de emitirla, no desplegar una versión que omita el guard mientras existan obligaciones pendientes: mantener el guard o resolver/bloquear las cuentas afectadas mediante la operación administrativa autorizada. Un rollback de código no deshace una contraseña del proveedor.
+
+## Ajuste de interoperabilidad observado en AWS
+El proveedor devuelve borrados de cookies de sesión anteriores junto con la nueva. La unicidad se aplica a la sesión viva: se ignoran solo entradas nativas con valor vacío y Max-Age exactamente0. Cualquier otra entrada nativa cuenta y debe satisfacer las validaciones existentes; múltiples vivas o atributos inválidos siguen causando rechazo. El SDK verifica la identidad de la nueva sesión antes de retirar la obligación. No se transmite directamente al navegador el conjunto de cookies del proveedor.

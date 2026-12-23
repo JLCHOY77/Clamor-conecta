@@ -49,8 +49,9 @@ export async function handlePasswordChange(request: Request): Promise<Response> 
     if (typeof result?.token !== 'string' || !result.token || result?.user?.id !== identity.userId ||
         result.user.emailVerified !== true) fail(503, unavailable);
 
+    // Amplify can expire older native cookies alongside the replacement session.
     const sessions = upstream.headers.getSetCookie().map(value => parseSetCookie(value))
-      .filter(cookie => nativeNames.includes(cookie.name ?? ''));
+      .filter(cookie => nativeNames.includes(cookie.name ?? '') && !(cookie.value === '' && cookie.maxAge === 0));
     const [session] = sessions;
     if (sessions.length !== 1 || session?.name !== sessionCookieName(config.secure) || !session.value ||
         session.value === previous.value || typeof session.maxAge !== 'number' || !Number.isFinite(session.maxAge) ||

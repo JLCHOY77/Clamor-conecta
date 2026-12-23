@@ -7,7 +7,14 @@ Base22dca86, rama migracion-amplify. Solicitud expresa del propietario, ejecuci�
 - [review-after] Q4 / L42 — Seguimiento Unicode: límite actual de128 unidades UTF-16; no se acredita AC3 para todos los puntos de código. AWS no admite configurar un máximo superior128. Se mantiene visible la limitación y se conserva el criterio.
 - [review-after] Q5 / L45 — Añadir regresión permanente de restricciones HTML nativas; código actual probado con Chromium, mutantes demuestran carencia de la suite.
 ## Estado
-Implementación y dos rondas de revisión completas: APPROVE WITH NITS,0 blockers. Publicación preview y smoke real siguientes. La contraseña del propietario todavía no se cambió.
+Implementación y dos rondas iniciales completas. Despliegue vrumitt13b SUCCEEDED, fuente884d9b7, migración password_changes aplicada. Smoke real detectó fallo de integración en respuesta válida de cambio; emisión propietaria bloqueada hasta corregir y comprobar. El propietario todavía no tiene contraseña modificada.
+
+## Comprobación real y corrección acotada
+Dos fixtures completos confirmaron bloqueo preparando/requerido y rechazo de confirmación/reutilización/actual incorrecta, pero POST válido503. Ambas cuentas y filas ficticias eliminadas. Diagnóstico directo del proveedor: token/user válidos, nueva sesión verificada, clave/sesión anteriores inválidas; Set-Cookie contiene instrucciones de borrado vacías Max-Age0 antes y después de la cookie viva. La aplicación contaba esos borrados como sesiones nuevas y rechazaba la respuesta por multiplicidad.
+
+Se corrige solo selección de cookie y regresión fiel al contrato real; presupuesto70 líneas. Excluir únicamente borrados inequívocos, mantener rechazo de múltiples sesiones vivas, atributos inválidos e identidad incorrecta. Tercera revisión limitada a este delta. La contraseña propietaria permanece intacta; no emitir hasta smoke completo verde.
+
+Corrección lista:2 archivos,39 líneas añadidas/3 retiradas, dentro del presupuesto. Regresión original503 y dos filtros permisivos fallan; versión correcta24/24 focalizadas y154/154 seriales. Tipos/build/diff-check correctos. No cambia identidad, contraseña, permisos ni datos del propietario.
 
 Corrección de pruebas lista:117 líneas añadidas, cuatro mutantes rechazados,152/152 en ejecución serial, tipos y build aprobados. Nueva revisión limitada a pruebas; ningún cambio de producción desde54d599f.
 

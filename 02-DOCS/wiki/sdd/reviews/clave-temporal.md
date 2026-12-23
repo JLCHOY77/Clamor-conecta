@@ -41,3 +41,10 @@ Incremento completo22dca86..d2a2652. AC1: login y página real redirigen/conserv
 Total8 observaciones →6 únicas:4 should-fix confirmados,1 pregunta UNPROVEN y1 nit. Corregidos L43/L44/L46; seguimientos aceptados L41/L42/L45. Cero blockers confirmados. La documentación de cierre no cambia producción.
 
 **Veredicto final: APPROVE WITH NITS.** Publicar únicamente preview autorizado, probar recorrido completo con fixture eliminable y solo después emitir la clave propietaria. No fusionar main ni publicar producción.
+
+## Validación cloud posterior al panel
+Despliegue vrumitt13b completo, pero smoke encontró POST válido503. Diagnóstico con proveedor real demostró cookie viva válida junto con varios borrados Max-Age0/valor vacío. La prueba previa de contrato comprobaba la cookie viva, pero no la lista completa; el mock local omitía los borrados. El selector de producción exigía una sola entrada nativa total y rechazaba esa respuesta legítima. La emisión propietaria se detiene: el veredicto previo no sustituye la comprobación final en AWS.
+
+Corrección acotada de selección y regresión, presupuesto70 líneas, ronda3 solo delta desde884d9b7. Se mantienen verificaciones de cookie viva única/positiva/identidad y errores cerrados. Dos fixtures fallidos y el fixture diagnóstico se eliminaron; sin cambio al propietario.
+
+Evidencia de corrección: filtro anterior rechaza la respuesta legítima con503; filtros mutantes que ignoran cualquier valor vacío o cualquier Max-Age0 fallan en sus casos negativos. El mock garantiza una nueva sesión verificable incluso en esas respuestas malformadas, evitando que una sesión inexistente oculte un selector permisivo. Fuente correcta24/24 focalizadas,154/154 seriales, tipos/build/diff-check aprobados. Delta42 líneas en2 archivos, dentro del presupuesto70.
