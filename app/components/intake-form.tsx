@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type FormEvent, type PointerEvent, type ReactNode, type SetStateAction } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, Download, FileText, Plus, Printer, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { confidentialFields, intakeGroups, MAX_FAMILY_CONTACTS, familyRoles, familyFields, contactIndex, exceptionKinds,
   type ConfidentialIntake, type FamilyContact, type GeneralIntake, type IntakeException, type IntakeField, type IntakeResponse } from '../../lib/intake-fields';
@@ -211,8 +212,8 @@ export function IntakeDocument({general,confidential,canEditGeneral,canReadConfi
   </>;
 }
 
-type IntakeFormProps = {person:{id:string;first_name:string;last_name:string;cedula:string};branches:{id:string;name:string}[];initialBranchId?:string|null;canExport?:boolean;onBack:()=>void};
-export default function IntakeForm({person,branches,initialBranchId,canExport=false,onBack}:IntakeFormProps) {
+type IntakeFormProps = {person:{id:string;first_name:string;last_name:string;cedula:string};branches:{id:string;name:string}[];initialBranchId?:string|null;canExport?:boolean;actionsContainer?:HTMLElement|null;onBack:()=>void};
+export default function IntakeForm({person,branches,initialBranchId,canExport=false,actionsContainer,onBack}:IntakeFormProps) {
   const [branchId,setBranchId]=useState(()=>branches.some(branch=>branch.id===initialBranchId)?initialBranchId!:branches.length===1?branches[0].id:'');
   const [loaded,setLoaded]=useState<{personId:string;branchId:string;data:IntakeResponse}|null>(null);
   const [loading,setLoading]=useState(false),[error,setError]=useState('');
@@ -263,14 +264,18 @@ export default function IntakeForm({person,branches,initialBranchId,canExport=fa
     if(!page){setExportError('Permite las ventanas emergentes para abrir la ficha de impresión.');return;}
     page.opener=null;page.location.replace(outputUrl('print'));
   }
+  const outputActions=<>
+    <button type="button" className="btn secondary small" disabled={!canOutput} onClick={()=>void downloadPdf()}><Download size={15}/>Descargar ficha PDF</button>
+    <button type="button" className="btn secondary small" disabled={!canOutput} onClick={printIntake}><Printer size={15}/>Imprimir ficha</button>
+  </>;
   return <section style={{padding:'0 24px 24px'}} aria-labelledby="intake-title">
+    {actionsContainer&&createPortal(outputActions,actionsContainer)}
     <div className="panel-heading"><div><h3 id="intake-title"><FileText size={18}/> Ficha de ingreso</h3><p>{person.first_name} {person.last_name} · Cédula {person.cedula}</p></div><button type="button" className="btn ghost small" onClick={onBack}><ChevronLeft size={16}/>Volver al historial</button></div>
     <label className="field" htmlFor="intake-branch"><span>Sucursal de la ficha</span><select id="intake-branch" value={branchId} onChange={e=>setBranchId(e.target.value)}><option value="">Selecciona una sucursal</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
     {!branches.length&&<p className="text-muted">No tienes sucursales asignadas para consultar esta ficha.</p>}
     <div className="button-row" style={{margin:'12px 0'}}>
       {branchId&&<button type="button" className="btn ghost small" disabled={loading||exporting} onClick={()=>setReload(value=>value+1)}><RefreshCw size={15}/>Actualizar ficha</button>}
-      <button type="button" className="btn secondary small" disabled={!canOutput} onClick={()=>void downloadPdf()}><Download size={15}/>Descargar ficha PDF</button>
-      <button type="button" className="btn secondary small" disabled={!canOutput} onClick={printIntake}><Printer size={15}/>Imprimir ficha</button>
+      {actionsContainer===undefined&&outputActions}
     </div>
     {!canExport&&<p className="permission-note">Solicita al administrador permiso para descargar o imprimir esta ficha.</p>}
     {record&&!record.id&&!loading&&<p className="text-muted">Esta sucursal aún no tiene una ficha guardada.</p>}
