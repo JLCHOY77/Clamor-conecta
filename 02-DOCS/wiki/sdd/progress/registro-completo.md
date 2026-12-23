@@ -3,7 +3,7 @@ Base0884562, migracion-amplify. Requisitos actualizados por usuario: todos los c
 
 Actualización explícita durante el trabajo: escoger sucursal obligatoriamente al registrar una persona. Incorporada al criterio AC4 y al plan; sin excepción y sin crear visita automática.
 ## Decision queue
-- [blocking] Q5 / L60 — Ronda3 agotada, bloqueo confirmado de confirmación desactualizada entre dos ediciones. No publicar a165fa3. Propuesta acotada en `../plans/registro-completo-recuperacion.md`; pendiente autorización explícita del propietario para una única recuperación y validación independiente.
+- [blocking] Q5 / L60 — Ronda3 agotada, bloqueo confirmado de confirmación desactualizada entre dos ediciones. No publicar a165fa3. Propietario autorizó expresamente «Sí, corregir y verificar antes de publicar (recomendado)» el23-12-2026. Ejecutar una única recuperación acotada y validación independiente según `../plans/registro-completo-recuperacion.md`; mantener bloqueo hasta resultado aprobado.
 - [review-after] Q1 — Mantener ámbito editable por rol: generales para operador, privados solo administrador; no ampliar permisos por exigir completitud.
 - [review-after] Q2 — Mantener identidad esencial y edad/nacimiento; observaciones generales extra al PDF opcionales.
 - [review-after] Q3 — Corrección global a desconocido: administrador con confirmación expresa y mismo motivo aplicado solo donde falta; operador no retira dato conocido. Preservar razones previas, otros campos y confidenciales. Supuesto técnico del modo automático para resolver contradicción entre completitud y preservación; no nueva aprobación humana.

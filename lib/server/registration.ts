@@ -20,6 +20,22 @@ export async function registerMultipart(req:Request,u:AppUser) {
     return saveRegistration(u,parsed,file);
 }
 
+function checkSharedCorrection(snapshot:unknown, current:Row|null, removed:readonly string[]) {
+    if (!snapshot || typeof snapshot!=='object' || Array.isArray(snapshot)) fail(400,'Faltan los datos de la confirmación.');
+    const {fields,occupation,birth_date,declared_age}=snapshot as Record<string,unknown>;
+    if (Object.keys(snapshot).length!==4 || !Array.isArray(fields) || fields.length<1 || fields.length>2 ||
+        fields.some(field=>field!=='occupation'&&field!=='birth_date') || new Set(fields).size!==fields.length ||
+        typeof occupation!=='string' || occupation.length>200 ||
+        (declared_age!==null && (typeof declared_age!=='number'||!Number.isInteger(declared_age)||declared_age<0||declared_age>120))) {
+        fail(400,'Datos de la confirmación inválidos.');
+    }
+    if (birth_date!==null) validDate(birth_date,'Fecha de nacimiento de la confirmación');
+    if (!current || current.occupation!==occupation || current.birth_date!==birth_date || current.declared_age!==declared_age ||
+        fields.length!==removed.length || removed.some(field=>!fields.includes(field))) {
+        fail(409,'El expediente cambió. Recarga los datos y confirma la corrección nuevamente.');
+    }
+}
+
 export async function saveRegistration(u:AppUser,p:Row,file:File|null=null) {
     writer(u);
     const prepared = await prepareIntake(u,p);
@@ -52,6 +68,7 @@ export async function saveRegistration(u:AppUser,p:Row,file:File|null=null) {
         const removed=(['occupation','birth_date'] as const).filter(field=>old?.[field]&&!proposed[field]);
         if (removed.length || p.confirm_shared_correction===true) admin(u);
         if (removed.length && p.confirm_shared_correction!==true) fail(409,'Confirma la corrección de todas las fichas del expediente.');
+        if (p.confirm_shared_correction===true) checkSharedCorrection(p.shared_correction_snapshot,old,removed);
         const corrections=removed.map(field=>{
             const exception=prepared.general.exceptions?.[field];
             if (!exception) fail(400,personIntakeFields[field]+': indica el motivo de la corrección.');

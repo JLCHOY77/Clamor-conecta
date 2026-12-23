@@ -353,10 +353,11 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
         await confirmation.check();
         await dialog.locator('#birth_date-exception').selectOption('No dispone');
         assert.equal(await confirmation.isChecked(),false);
-        await dialog.locator('#occupation-exception').selectOption('');
-        await dialog.locator('[name=occupation]').fill('Prueba');
         await dialog.locator('#birth_date-exception').selectOption('');
         await dialog.locator('[name=birth_date]').fill('1990-02-02');
+        const occupationReason='Ocupación anterior desconocida en esta prueba';
+        await dialog.locator('#occupation-reason').fill(occupationReason);
+        await confirmation.check();
         await dialog.locator('#general-registration_number').fill('NAVEGADOR-2-EDITADA');
         let unlockDetail;
         const holdDetail=new Promise(resolve=>{unlockDetail=resolve;});
@@ -369,6 +370,9 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
           const edit=page.waitForResponse(response=>response.url().endsWith('/api/registration'));
           await save.click();
           assert.equal((await edit).status(),200);
+          const sent=JSON.parse(lastRegistration.get('payload'));
+          assert.equal(sent.confirm_shared_correction,true);
+          assert.deepEqual(sent.shared_correction_snapshot,{fields:['occupation'],occupation:'Prueba',birth_date:'1990-02-02',declared_age:null});
           await detailRequest;
           await page.getByRole('status').filter({hasText:'Cambios guardados correctamente.'}).waitFor();
           await dialog.waitFor({state:'hidden'});
@@ -380,7 +384,9 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
         await dialog.getByRole('button',{name:'Cerrar ventana'}).click();
         assert.equal(await dialog.count(),0);
         assert.equal((await json(intakeQuery(secondBranch.id))).data.general.registration_number,'NAVEGADOR-2-EDITADA');
-        assert.deepEqual((await json(intakeQuery(firstBranch.id))).data.general,snapshot.general);
+        assert.deepEqual((await json(intakeQuery(firstBranch.id))).data.general,{
+          ...snapshot.general,exceptions:{...snapshot.general.exceptions,occupation:exception(occupationReason)},
+        });
         {
           await page.setViewportSize({width:390,height:844});
           await page.getByLabel('Buscar registros').fill('Navegador Ficticia');
@@ -534,7 +540,8 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       const read=async()=>Object.fromEntries((await DB.prepare('SELECT branch_id,general_json FROM intakes WHERE person_id=?').bind(id).all()).results.map(row=>[row.branch_id,JSON.parse(row.general_json)]));
       const reserved=async()=> (await DB.prepare('SELECT data_json FROM intake_confidential c JOIN intakes i ON i.id=c.intake_id WHERE i.person_id=? ORDER BY i.branch_id').bind(id).all()).results;
       const before=await read(), confidentialBefore=await reserved();
-      const correction={...known,occupation:'',birth_date:null};
+      const shared_correction_snapshot={fields:['occupation','birth_date'],occupation:'Analista',birth_date:'1991-03-05',declared_age:null};
+      const correction={...known,occupation:'',birth_date:null,shared_correction_snapshot};
       correction.general.exceptions.occupation=exception('Motivo compartido de prueba');
       correction.general.exceptions.birth_date=exception('Nacimiento no verificable en la prueba');
       const {confidential:_,...operatorChange}=correction;
@@ -568,6 +575,45 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       assert.equal(personAfter.birth_date,null);
       const audits=(await DB.prepare('SELECT after_json FROM audit WHERE entity_id=?').bind(id).all()).results;
       assert.equal(JSON.stringify(audits).includes('Motivo compartido de prueba'),false);
+    });
+    await t.test('la confirmación corresponde al estado y al alcance vistos por el administrador',async()=>{
+      const [a,b]=state.branches;
+      const opened=registration(a.id,{cedula:'REG-CONFIRMACION-OBSOLETA'});
+      const creation=await action('person.save',opened);
+      assert.equal(creation.status,200);
+      const {id}=creation.data;
+      const concurrent=registration(b.id,{id,cedula:opened.cedula,birth_date:'1990-02-02'});
+      assert.equal((await action('person.save',concurrent)).status,200);
+      const observed={fields:['occupation'],occupation:opened.occupation,birth_date:null,declared_age:opened.declared_age};
+      const stale={...opened,id,occupation:'',confirm_shared_correction:true,shared_correction_snapshot:observed};
+      stale.general.exceptions.occupation=exception('Ocupación no verificada en la ficha ficticia');
+      const read=()=>DB.prepare(`SELECT (SELECT row_to_json(p) FROM people p WHERE id=?) AS person,
+        (SELECT json_agg(i ORDER BY i.id) FROM intakes i WHERE person_id=?) AS sheets,
+        (SELECT count(*) FROM audit) AS audit`).bind(id,id).first();
+      let before=await read();
+      const rejected=await register(stale);
+      assert.equal(rejected.status,409);
+      assert.match(rejected.data.error,/recarga.*confirma/i);
+      assert.deepEqual(await read(),before);
+      assert.equal(before.person.birth_date,'1990-02-02');
+      const current={...observed,birth_date:'1990-02-02',declared_age:null};
+      const fresh={...stale,birth_date:current.birth_date,declared_age:null,shared_correction_snapshot:current};
+      delete fresh.general.exceptions.birth_date;
+      for (const invalid of [undefined,null,{...current,fields:['occupation','occupation']},{...current,declared_age:'32'},{...current,birth_date:'1990-02-31'}]){
+        assert.equal((await register({...fresh,shared_correction_snapshot:invalid})).status,400);
+      }
+      assert.equal((await register({...fresh,shared_correction_snapshot:{...current,fields:['birth_date']}})).status,409);
+      assert.deepEqual(await read(),before);
+      assert.equal((await action('person.save',{...concurrent,occupation:'Analista'})).status,200);
+      before=await read();
+      assert.equal((await register(fresh)).status,409);
+      assert.deepEqual(await read(),before);
+      assert.equal((await register({...fresh,shared_correction_snapshot:{...current,occupation:'Analista'}})).status,200);
+      const after=await read();
+      assert.equal(after.person.birth_date,'1990-02-02');
+      assert.equal(after.person.occupation,'');
+      assert.deepEqual(JSON.parse(after.sheets.find(sheet=>sheet.branch_id===b.id).general_json).exceptions.occupation,
+        fresh.general.exceptions.occupation);
     });
     const blankSignature=async background=>'data:image/png;base64,'+
       (await sharp({create:{width:600,height:200,channels:4,background}}).png().toBuffer()).toString('base64');

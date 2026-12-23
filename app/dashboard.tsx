@@ -141,8 +141,9 @@ export default function Dashboard(){
    if(savedDetailRequest.current===controller)savedDetailRequest.current=null;
   });
  }
- const sharedCorrection=[registrationPerson?.occupation&&!occupation.trim()?"ocupación":"",
-  registrationPerson?.birth_date&&!birth?"fecha de nacimiento":""].filter(Boolean).join(" y ");
+ const sharedFields=(["occupation","birth_date"] as const).filter(field=>
+  field==="occupation"?registrationPerson?.occupation&&!occupation.trim():registrationPerson?.birth_date&&!birth);
+ const sharedCorrection=sharedFields.map(field=>field==="occupation"?"ocupación":"fecha de nacimiento").join(" y ");
  function navigate(next:string){cancelSavedDetail();if(next==="people")setBranch("");setView(next);setDateField("entry");setReportPerson("");setPersonQuery("");setRows([]);setPage(1);setStatus("");setSearch("");setQuery("");setFrom("");setTo("");setMenu(false);setDetail(null);setError("");}
  function open(m:Modal){cancelSavedDetail();setSignatureWork({});setModal(m);setRegistrationBranch("");setLoadedBranch("");setGeneral({family_contacts:[]});setConfidential({});setOccupation(m.person?.occupation||"");setModalError("");setPhoto(null);setPhotoPreparing(false);setBirth(m.person?.birth_date||"");setChosenRole(m.user?.role||"operator");setSelectedBranches(m.user?.branch_ids||[]);setConfidentialBranches(m.user?.confidential_branch_ids||[]);setHistorical(false);}
  function showDetail(p:Person){cancelSavedDetail();setIntakeOpen(false);setHistoryPage(1);setHistory([]);setDetail(p);setHistoryError("");}
@@ -151,10 +152,13 @@ export default function Dashboard(){
  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!modal||submitting||modal.kind==="person"&&(photoPreparing||signaturePreparing))return;const form=e.currentTarget,fd=new FormData(form),get=(k:string)=>String(fd.get(k)||"").trim();setSubmitting(true);setModalError("");try{let result:{ok:boolean;id?:string}={ok:true};const p=modal.person,v=modal.visit;
  if(modal.kind==="person"){
   if(!intakeReady)return;
-  const upload=new FormData();
+  const upload=new FormData(), confirm=fd.has("confirm_shared_correction");
+  const shared_correction_snapshot=confirm&&p?{
+   fields:sharedFields,occupation:p.occupation,birth_date:p.birth_date,declared_age:p.declared_age,
+  }:undefined;
   upload.set("payload",JSON.stringify({id:p?.id,branch_id:get("branch_id"),first_name:get("first_name"),last_name:get("last_name"),
     cedula:get("cedula"),birth_date:birth||null,declared_age:birth||!get("declared_age")?null:Number(get("declared_age")),
-    occupation:get("occupation"),notes:get("notes"),general:effectiveGeneral,confirm_shared_correction:fd.has("confirm_shared_correction"),...(admin?{confidential}:{})}));
+    occupation:get("occupation"),notes:get("notes"),general:effectiveGeneral,confirm_shared_correction:confirm,shared_correction_snapshot,...(admin?{confidential}:{})}));
   if(photo)upload.set("file",photo);
   const {id}=await api<{id:string}>("/api/registration",{method:"POST",body:upload});
   navigate("people");

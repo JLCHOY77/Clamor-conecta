@@ -1,12 +1,14 @@
 # Propuesta de recuperación acotada — L60
 
-Estado: propuesta lista, pendiente de autorización explícita del propietario. No se ha modificado código para esta recuperación ni publicado la versión candidata. Tarea original `registro-completo/T1`, tres rondas ordinarias agotadas; fuente candidata `a165fa3c774d530af5b22755195f6d94eeee3fcb`.
+Estado: autorización explícita recibida el23-12-2026. El propietario respondió «Sí, corregir y verificar antes de publicar (recomendado)» a la propuesta de corregir el riesgo de dos ventanas, comprobar datos confirmados y rechazar cambios desactualizados, con una revisión independiente adicional. No se ha modificado código de recuperación al registrar esta decisión ni publicado la candidata. Tarea original `registro-completo/T1`, fuente revisada `a165fa3c774d530af5b22755195f6d94eeee3fcb`. Una única recuperación excepcional, sin cuarta ronda ordinaria.
 
 ## Problema comprobado
 Una ventana abrió el expediente con ocupación conocida y nacimiento desconocido. Otra ventana guardó la fecha de nacimiento. La primera confirmó solo retirar la ocupación; el booleano genérico autorizó también borrar la fecha nueva y propagar un motivo anterior. Reproducción local del revisor y traza independiente CONFIRMED; L60 es bloqueante por pérdida persistente sin confirmación del alcance real.
 
 ## Corrección propuesta
 Vincular la confirmación con los campos y valores básicos que el administrador vio. El servidor compara ese estado con el registro actual bajo el bloqueo existente. Si cambió un valor o el conjunto de campos que se retirarían, rechazar con409 antes de cualquier escritura y pedir recargar/reconfirmar. No ampliar permisos ni confiar únicamente en la casilla. Validar estrictamente el formato de la confirmación y conservar la operación válida sin conflicto.
+
+Contrato concreto: `shared_correction_snapshot` con `fields`, `occupation`, `birth_date` y `declared_age` observados al abrir el editor, asociado al booleano de confirmación. Campos exactos sin duplicados; falta/formato inválido400; estado/alcance obsoleto409. No se depende de un timestamp de precisión limitada. Comparar incluso si el retiro observado dejó de existir, antes de mutar filas.
 
 ## Alcance máximo
 Formulario/contrato de registro, validación de la confirmación compartida y regresiones asociadas. Objetivo<=150 líneas de código/pruebas en archivos existentes, sin migración, dependencias, cambios de contraseña, datos reales, roles nuevos ni otras funciones. La prueba de envío real de la casilla se integra en esta regresión. Los demás hallazgos no bloqueantes se registran por separado; no reabrir la búsqueda general.

@@ -2,8 +2,9 @@ TRABAJO ACTUAL — REGISTRO COMPLETO Y VISIBILIDAD
 PUBLICACIÓN DETENIDA — última revisión a165fa3,167 pruebas aprobadas pero L60 bloqueante.
 Tres rondas ordinarias agotadas. Dos ediciones simultáneas pueden ampliar el alcance
 de una confirmación compartida y borrar un dato recién guardado. Verificador confirmó.
-L60 está parked; NO desplegar ni iniciar recuperación sin autorización explícita.
-Pregunta de autorización enviada al propietario; todavía sin respuesta registrada.
+L60 está parked; NO desplegar hasta que la recuperación pase revisión independiente.
+Autorización recibida: «Sí, corregir y verificar antes de publicar (recomendado)».
+Registrar y ejecutar una única recuperación excepcional, sin cuarta ronda ordinaria.
 Propuesta concreta:02-DOCS/wiki/sdd/plans/registro-completo-recuperacion.md.
 No hubo push ni despliegue de esta corrección. Preview sigue en la versión anterior.
 Smoke AWS preparado y NO ejecutado: .local-tools/registration-preview-smoke.mjs.
