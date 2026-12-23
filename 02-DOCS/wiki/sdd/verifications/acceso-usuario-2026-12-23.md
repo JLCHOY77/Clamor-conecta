@@ -20,3 +20,6 @@ Tras revisión y despliegue: crear dos cuentas ficticias verificadas, asignar al
 Estado: pendiente de completar; este documento no acredita todavía publicación del acceso por usuario.
 
 Correcciones locales:125/125 pruebas,0 fallos/omisiones; typecheck y build:amplify exit0. Pruebas de cobertura rechazaron mutantes F7/F8/F9 y aprobaron al restaurar el original. Registros temporales /private/tmp/clamor-username-r1-{full-test,typecheck,amplify-build}.log. Revisión2 y despliegue aún pendientes.
+
+## Resultado local final
+Fuente funcional9468539:130/130 pruebas,0 fallos/omisiones en la repetición exacta tras una desconexión PostgreSQL de limpieza. Typecheck, build:amplify y diff--check correctos. Tres rondas de revisión:8 hallazgos corregidos y1 observación de cobertura no bloqueante registrada; APPROVE WITH NITS. Dos casos combinados adicionales de restore aprobaron contra el código congelado. Credenciales conocidas escaneadas:0 coincidencias; autoría humana y sin trailers de IA. La fuente pública excluye herramientas privadas, sesiones, PDF y respaldos.

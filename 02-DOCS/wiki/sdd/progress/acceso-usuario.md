@@ -3,6 +3,7 @@ Base f608bc9, rama migracion-amplify. Requisito y JLCHOY77 confirmados por usuar
 ## Decision queue
 - [review-after] Q1 — Formato ASCII3-32, sin distinción de mayúsculas; ayuda visible en el formulario.
 - [review-after] Q2 — Cuentas históricas sin alias mantienen acceso por correo; administrador asigna al editar.
+- [review-after] L40 — Incorporar dos regresiones permanentes combinadas de restauración: titular con alias null y correspondencia por correo con ID local diferente. Código actual correcto y ambos casos comprobados independientemente.
 ## Estado
 Especificación y plan aprobados bajo ejecución automática. Código inicial completo; revisión independiente en curso antes de publicar.
 
@@ -31,3 +32,6 @@ Siete hallazgos corregidos,125/125 pruebas aprobadas; tipos/compilación/diff co
 Fee2f7c revisado por tres lentes. Un único should-fix confirmado L39: colisión transitoria al restaurar alias intercambiados. No hay blocker. Se mantiene AC5 y se amplía su demostración a varias cuentas; no se cambia el criterio para aprobar. Corrección delegada en restauración y su prueba, presupuesto70 líneas. Después ronda3 del incremento y publicación de preview si no hay bloqueos.
 
 Segunda corrección verde:130/130 pruebas (segundo intento tras desconexión de limpieza PostgreSQL), tipos/compilación correctos.56 líneas funcionales/de pruebas en2 archivos, dentro del presupuesto70. Código listo para congelar y revisar como ronda3.
+
+## Cierre de código
+9468539 aprobado con observación de cobertura L40;0 blockers. Ocho hallazgos anteriores corregidos,1 seguimiento permanente. Revisión de cierre aprobada para preview. No cuarta ronda: se conserva fuente funcional revisada. Pendiente publicación y prueba real del proveedor.
