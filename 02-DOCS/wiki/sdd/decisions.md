@@ -27,3 +27,5 @@ Despliegue autorizado expresamente; fuente86390b3 publicada en PR1. AWS aplicó 
 
 ## 2026-12-23 — acceso por nombre de usuario
 El propietario confirmó recepción de los dos correos y pidió usuario/contraseña además del correo. Eligió JLCHOY77 para jlg477@gmail.com. Se conserva una cuenta y una contraseña, correo para verificación/recuperación, alias único sin distinción de mayúsculas y asignación por administrador. Ejecución automática bajo spec/plan acceso-usuario; vista previa autorizada, producción y planes fuera de alcance. AWS confirmó EmailVerified=true; settings/users/people seguían vacíos al iniciar el cambio. No hace falta repetir verificación ni pedir la contraseña.
+
+- 2026-12-23: Acceso por usuario JLCHOY77 publicado en preview, con mismo password que correo; despliegue xhp9qmi265. Cuotas por identificador presentado10/15min y global200/min, sin exponer relación alias/correo. Restore respeta estado final de alias en transacción. Panel APPROVE WITH NITS; L40 queda como regresión permanente pendiente, código actual comprobado en esos casos. Propietario aún debe inicializar; sin cambios de plan/producción/contraseña.

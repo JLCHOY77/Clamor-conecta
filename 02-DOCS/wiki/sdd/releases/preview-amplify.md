@@ -1,5 +1,7 @@
 # Vista previa publicada
 
+Última versión: acceso por usuario JLCHOY77 o correo, misma contraseña. Despliegue xhp9qmi265 SUCCEEDED el2026-12-23T09:37:38-05:00; fuente funcional9468539.130 pruebas locales, tres lentes APPROVE WITH NITS y comprobación real en AWS de ambas credenciales, cookies, inactividad y revocación. Cuentas ficticias eliminadas. [Evidencia actual](../verifications/acceso-usuario-2026-12-23.md).
+
 Clamor Conecta: ficha del PDF, permisos confidenciales por sucursal, fotos privadas PostgreSQL y respaldo/restauración manual. Región Ohio us-east-2; horario America/Panama.
 
 ## Evidencia
@@ -29,7 +31,8 @@ El 2026-12-23 el usuario respondió «autorizado» a la publicación en GitHub y
 - [x] Correo propietario configurado y cuenta creada sin verificar artificialmente. AWS aceptó ambos envíos de correo; no equivale a confirmar recepción.
 - [x] Comprobación real de sesión, PostgreSQL, RLS, bloqueo de registro público, restricción del propietario y revocación al salir. Cuenta ficticia eliminada.
 - [x] Preview sin logs de acceso antes y después de los enlaces. AWS FREE/ACTIVE; producción sin despliegue activo.
-- [ ] Propietario confirma correo, establece contraseña e inicializa el sistema.
+- [x] Propietario confirmó ambos correos y verificó su cuenta.
+- [ ] Propietario entra e inicializa el sistema; contraseña real no inspeccionada.
 - [ ] Tras inicializar: recorrido en AWS de permisos positivos por sucursal, ficha, fotografía, reportes y restauración. Hasta entonces su prueba integral es local.
 
 El primer despliegue `tjy3kair2u` aplicó migraciones pero falló por Vite importando un archivo histórico excluido. Se excluyó también Vite del paquete, manteniendo TypeScript activo. La segunda construcción pasó. Evidencia detallada en [verificación de vista previa](../verifications/preview-amplify-2026-12-23.md). No está configurado el despliegue automático desde GitHub.

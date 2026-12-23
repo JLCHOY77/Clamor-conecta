@@ -5,7 +5,7 @@ Base f608bc9, rama migracion-amplify. Requisito y JLCHOY77 confirmados por usuar
 - [review-after] Q2 — Cuentas históricas sin alias mantienen acceso por correo; administrador asigna al editar.
 - [review-after] L40 — Incorporar dos regresiones permanentes combinadas de restauración: titular con alias null y correspondencia por correo con ID local diferente. Código actual correcto y ambos casos comprobados independientemente.
 ## Estado
-Especificación y plan aprobados bajo ejecución automática. Código inicial completo; revisión independiente en curso antes de publicar.
+Especificación y plan aprobados bajo ejecución automática. Implementación publicada y comprobada en preview; falta la inicialización del propietario.
 
 ## Preparación y verificación de contexto
 Spec gate PASS. Usuario JLCHOY77 confirmado expresamente. Propietario ya verificó correo; no hay inicialización ni personas en preview. T1 delegado como una sola unidad acoplada; raíz conserva documentación y comprobaciones cloud. Panel de tres lentes pendiente del diff verde.
@@ -35,3 +35,6 @@ Segunda corrección verde:130/130 pruebas (segundo intento tras desconexión de 
 
 ## Cierre de código
 9468539 aprobado con observación de cobertura L40;0 blockers. Ocho hallazgos anteriores corregidos,1 seguimiento permanente. Revisión de cierre aprobada para preview. No cuarta ronda: se conserva fuente funcional revisada. Pendiente publicación y prueba real del proveedor.
+
+## Publicación y comprobación completadas
+Fuente197c178 (código9468539) publicada en PR1 y Amplify preview. Despliegue xhp9qmi265 SUCCEEDED; migración usernames aplicada, build Linux aprobado. JLCHOY77 configurado. Prueba real PASS de usuario/correo, cookies, inactividad, cambio desde sesión anterior y revocación; dos cuentas ficticias eliminadas. Cuenta FREE/ACTIVE, logsHTTP preview desactivados. Sistema sigue sin inicializar,0 personas/usuarios locales. Ver verifications/acceso-usuario-2026-12-23.md.

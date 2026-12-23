@@ -1,46 +1,42 @@
-CAMBIO EN CURSO — ACCESO POR USUARIO
-Usuario pidió nombre de usuario y contraseña además del correo y eligió JLCHOY77.
-Su correo jlg477@gmail.com ya está verificado en AWS; sistema aún vacío al comenzar.
-Base nueva f608bc9; spec/plan/progress acceso-usuario en 02-DOCS/wiki/sdd/.
-Implementación acoplada delegada en username_implementation. No publicar hasta suite/build y panel de tres lentes.
-Script de comprobación cloud preparado en .local-tools/username-preview-smoke.mjs; no ejecutarlo antes del despliegue del cambio.
-Mantener preview solamente, plan sin cambios; no pedir la contraseña ni repetir verificación de correo.
+CLAMOR CONECTA — ESTADO 23-12-2026
 
---- Última publicación completada ---
-CLAMOR CONECTA — ACTUALIZACIÓN 23-12-2026
-
-PUBLICACIÓN AUTORIZADA Y EJECUTADA
+ACCESO POR USUARIO PUBLICADO
 Vista previa: https://preview-huw3--clamor-conecta.amplify.app
+Usuario propietario: JLCHOY77; también puede usar jlg477@gmail.com con la misma contraseña.
+Correo verificado; usuario confirmó ambos correos. No se leyó ni cambió su contraseña.
+Fuente funcional9468539; documentación197c178. Despliegue xhp9qmi265 SUCCEEDED.
+Amplify clamor-conecta, preview, Ohio us-east-2; horario America/Panama.
+Nueva migración20261223140000_usernames aplicada; total3 migraciones de aplicación.
+Cuenta AWS FREE/ACTIVE. No se cambió plan ni publicó producción.
 GitHub: https://github.com/JLCHOY77/Clamor-conecta/pull/1
-Rama: migracion-amplify. Fuente86390b3 y corrección de paquete a963d6f.
-AWS clamor-conecta, preview, Ohio us-east-2. Horario America/Panama.
-Despliegue njs8qpmfvq SUCCEEDED. Backend PostgreSQL activo y dos migraciones aplicadas.
-Cuenta AWS FREE/ACTIVE. Producción sin despliegue. No cambiar plan ni publicar producción.
-GitHub contiene main (base anterior) y migracion-amplify; PR1 abierta, sin fusionar.
-El despliegue se hizo desde fuente con CLI de Amplify. Integración GitHub automática pendiente.
+Rama migracion-amplify; PR1 abierta, sin fusionar a main.
+Publicación desde fuente con CLI de Amplify; integración GitHub automática pendiente.
 
 SIGUIENTE PASO REAL
-La cuenta jlg477@gmail.com está creada con contraseña aleatoria no expuesta.
-AWS aceptó enviar verificación de correo y enlace para establecer contraseña.
-El propietario debe abrir ambos, entrar por /login e Inicializar mi sistema.
-No solicitar ni guardar su contraseña. No verificar artificialmente su correo.
-Pregunta de confirmación enviada; consultar respuesta/estado vigente antes de repetir correos.
-Después completar pruebas en AWS de permisos positivos, ficha, foto, reportes y restauración.
+El propietario debe entrar con JLCHOY77 o correo e Inicializar mi sistema.
+Si todavía no estableció contraseña, usar Establecer o recuperar mi contraseña.
+No pedir ni guardar contraseña ni repetir verificación de correo ya completada.
+Última consulta tras la prueba: settings=0,people=0,users=0.
+Después de inicializar: pruebas reales de ficha, foto, permisos positivos por sucursal,
+reportes y restauración. Esos flujos cuentan con evidencia integral local.
 
 EVIDENCIA
-104 pruebas locales, typecheck/build y revisión de tres lentes APPROVE WITH NITS.
-No reiniciar la revisión ni corregir L31 menor como condición de publicación.
-Pruebas reales AWS: login, sesión revocada al salir, PostgreSQL/RLS, bloqueo anónimo,
-registro público deshabilitado y cuenta ajena sin permiso de inicializar ni leer personas.
-Cuenta ficticia eliminada. Ningún expediente real creado en estas comprobaciones.
-Primer despliegue falló por Vite histórico; .amplifyignore lo excluye y segundo build pasó.
-Ver 02-DOCS/wiki/sdd/verifications/preview-amplify-2026-12-23.md y releases/preview-amplify.md.
+130 pruebas locales, typecheck/build y panel de tres lentes APPROVE WITH NITS.
+Acceso por usuario/correo, cookie privada, bloqueo de cuenta inactiva y revocación
+comprobados en AWS con dos cuentas ficticias, eliminadas al terminar.
+Sin lectura/cambio de contraseña del propietario ni expedientes reales creados.
+Ver 02-DOCS/wiki/sdd/verifications/acceso-usuario-2026-12-23.md.
+Rondas de acceso-usuario/T1 cerradas3/3; no reabrirlas para publicar esta misma fuente.
+L32-L39 corregidos. L40: dos combinaciones de restauración funcionan pero quedan
+pendientes como regresiones permanentes; seguimiento no bloqueante.
+Revisión anterior amplify-ingresos cerrada; observación menor L31 conservada.
 
 RESTRICCIONES VIGENTES
-Preview sin logs HTTP; producción conserva CloudWatch5% predeterminado: corregir antes de habilitarla.
-Fotos privadas PostgreSQL; confidenciales por sucursal; responsables autorizados solo consulta.
-Respaldo/restauración manual implementados. Destino automático externo pendiente.
-.local-tools/ contiene sesión AWS privada. No subirla, ni PDF, respaldos o credenciales.
-No publicar el paquete precompilado del Mac: construir fuente en AWS Linux.
-No modificar la cuenta GitHub global: JLCHOY77 está conectada, JLITOC es la activa por defecto.
-Usar credencial de JLCHOY77 solo en memoria para la operación, sin guardarla en código o documentación.
+Preview sin registros de acceso HTTP. Antes de habilitar producción, revisar sus
+logs predeterminados de CloudWatch5% observados en la sesión anterior.
+Datos/fotos privados en PostgreSQL; confidenciales por sucursal y autorización expresa.
+Respaldo/restauración manual implementados; copias externas automáticas pendientes.
+.local-tools/ contiene sesión AWS privada: no subirla ni copiarla a respaldos compartidos.
+No publicar artefacto precompilado del Mac: construir fuente en AWS Linux.
+No cambiar la cuenta GitHub global: JLCHOY77 conectada, JLITOC activa por defecto.
+Para escribir en GitHub, usar credencial JLCHOY77 solo en memoria y en esa operación.
