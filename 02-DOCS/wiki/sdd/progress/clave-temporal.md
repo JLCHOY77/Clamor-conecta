@@ -5,8 +5,9 @@ Base22dca86, rama migracion-amplify. Solicitud expresa del propietario, ejecuci�
 - [review-after] Q2 — Clave inicial exclusiva y aleatoria, nunca universal; obligación persistente hasta completar el cambio.
 - [review-after] Q3 / L41 — Orden de login concurrente y revocación del proveedor: UNPROVEN, pendiente de evidencia específica del servicio administrado; no bloquea.
 - [review-after] Q4 / L42 — Seguimiento Unicode: límite actual de128 unidades UTF-16; no se acredita AC3 para todos los puntos de código. AWS no admite configurar un máximo superior128. Se mantiene visible la limitación y se conserva el criterio.
+- [review-after] Q5 / L45 — Añadir regresión permanente de restricciones HTML nativas; código actual probado con Chromium, mutantes demuestran carencia de la suite.
 ## Estado
-Implementación y panel inicial completos. Se amplían pruebas de página/redirección y extremos válidos. La contraseña del propietario todavía no se cambió.
+Implementación y dos rondas de revisión completas: APPROVE WITH NITS,0 blockers. Publicación preview y smoke real siguientes. La contraseña del propietario todavía no se cambió.
 
 Corrección de pruebas lista:117 líneas añadidas, cuatro mutantes rechazados,152/152 en ejecución serial, tipos y build aprobados. Nueva revisión limitada a pruebas; ningún cambio de producción desde54d599f.
 

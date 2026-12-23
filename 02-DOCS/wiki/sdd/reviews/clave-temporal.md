@@ -23,4 +23,21 @@ Presupuesto de mejora:250 líneas de pruebas y helper si hace falta, sin alterar
 ## Corrección de pruebas de ronda 1
 Dos archivos de pruebas,117 líneas añadidas, dentro del presupuesto. Cuatro mutantes en copias aisladas fallan por la aserción esperada: estado permanentemente preparing, ausencia de redirección del Dashboard, exclusión del extremo12 y exclusión del extremo128. Los extremos se prueban en envío real del formulario y POST con PostgreSQL real.
 
-Fuente restaurada:152/152 con `npm test -- --test-concurrency=1`; tipos, build:amplify y diff--check aprobados. Dos ejecuciones paralelas tuvieron desconexiones durante limpieza PostgreSQL; la segunda señaló la prueba existente de login con sus13 subpruebas verdes. Se registra la limitación del entorno y no se atribuye éxito a esas ejecuciones. La ejecución serial de toda la suite terminó sin fallos. La aplicación y sus contratos no cambiaron en esta corrección.
+Fuente restaurada:152/152 con `node --import tsx --test --test-concurrency=1 tests/*.test.mjs`; tipos, build:amplify y diff--check aprobados. Dos ejecuciones paralelas tuvieron desconexiones durante limpieza PostgreSQL; la segunda señaló la prueba existente de login con sus13 subpruebas verdes. Se registra la limitación del entorno y no se atribuye éxito a esas ejecuciones. La ejecución serial de toda la suite terminó sin fallos. La aplicación y sus contratos no cambiaron en esta corrección.
+
+## Ronda 2
+Fuente d2a265226736164a5f82493161699b3f21f476e2, solo divergencia desde54d599f. Tres lentes independientes,22/22 focalizadas por lente.3 observaciones →2 únicas: F1/L45 should-fix de cobertura HTML y F2/L46 nit documental. Verificador independiente CONFIRMED L45 mediante traza completa y dos mutantes que mantuvieron11/11 UI. El formulario actual tiene atributos correctos; no hay blocker.
+
+L46 corregido: la orden serial sitúa `--test-concurrency=1` antes de las rutas. Se comprobó el registro de la ejecución correcta152/152. El comando anterior pasaba una opción después del glob; no era prueba de ejecución serial.
+
+L45 describe una limitación diferente de la ya corregida: llamar onSubmit comprueba el manejador, pero no ejecuta minLength/maxLength nativos del navegador. Dos mutantes de atributos de confirmación mantienen22/22 mientras Chromium impide enviar12 o recorta128. El revisor de pruebas comprobó que la fuente actual conserva y envía ambos extremos en Chromium. El código actual funciona; falta conservar esa verificación como regresión permanente.
+
+## Aclaración de evidencia de AC6
+La advertencia del ledger sobre AC6 recurrente distingue tres capas: el efecto de entrada y redirección, el envío del manejador y las restricciones HTML previas al envío. Las dos primeras tienen regresiones permanentes; la tercera se comprobó independientemente con Chromium original/mutantes. No se elimina ni rebaja el criterio. La automatización permanente de esa tercera capa queda como seguimiento aceptado L45. No equivale a un defecto funcional de la fuente actual.
+
+## Revisión de cierre
+Incremento completo22dca86..d2a2652. AC1: login y página real redirigen/conservan obligación, incluido pre-setup. AC2: rutas de datos/setup y ACL de tabla privada probadas. AC3: confirmación, contraseña actual y extremos ASCII probados; permanece limitación Unicode L42. AC4: cambio y sesiones anteriores probados, concurrencia de cambios y rollback locales; orden interno de login concurrente sigue pregunta UNPROVEN L41. AC5: origen/cuerpo/cuotas/cookies y preparing probados. AC6:152/152, tipos/build, dos paneles y controles independientes del formulario; regresión nativa permanente L45 pendiente. AC7: emisión real retenida hasta despliegue y smoke ficticio satisfactorios.
+
+Total8 observaciones →6 únicas:4 should-fix confirmados,1 pregunta UNPROVEN y1 nit. Corregidos L43/L44/L46; seguimientos aceptados L41/L42/L45. Cero blockers confirmados. La documentación de cierre no cambia producción.
+
+**Veredicto final: APPROVE WITH NITS.** Publicar únicamente preview autorizado, probar recorrido completo con fixture eliminable y solo después emitir la clave propietaria. No fusionar main ni publicar producción.
