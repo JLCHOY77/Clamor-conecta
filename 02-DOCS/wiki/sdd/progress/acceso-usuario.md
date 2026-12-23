@@ -26,3 +26,8 @@ F5 exige separar cuotas de alias/correo para no revelar su correspondencia por r
 
 ## Correcciones completas
 Siete hallazgos corregidos,125/125 pruebas aprobadas; tipos/compilación/diff correctos. Mutaciones dirigidas F7/F8/F9 fallan y originales restaurados pasan. Incremento173 líneas funcionales/de pruebas, menor al presupuesto250. Próximo: congelar fuente y revisión2 del incremento.
+
+## Ronda 2 y segunda corrección
+Fee2f7c revisado por tres lentes. Un único should-fix confirmado L39: colisión transitoria al restaurar alias intercambiados. No hay blocker. Se mantiene AC5 y se amplía su demostración a varias cuentas; no se cambia el criterio para aprobar. Corrección delegada en restauración y su prueba, presupuesto70 líneas. Después ronda3 del incremento y publicación de preview si no hay bloqueos.
+
+Segunda corrección verde:130/130 pruebas (segundo intento tras desconexión de limpieza PostgreSQL), tipos/compilación correctos.56 líneas funcionales/de pruebas en2 archivos, dentro del presupuesto70. Código listo para congelar y revisar como ronda3.

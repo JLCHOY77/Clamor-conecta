@@ -38,3 +38,6 @@ Los operadores tendrían que memorizar y usar siempre su correo, contrario al ac
 Mantener solo correo no satisface el requisito. Se conserva Amplify y se añade un alias privado de cada cuenta, sin otro proveedor.
 ## Goals
 Permitir acceso cotidiano mediante usuario y contraseña manteniendo las mismas identidades y autorizaciones.
+
+## Clarifications
+2026-12-23, revisión de evidencia AC5: «Exportar/restaurar conserva alias» exige comprobar el estado final de todas las cuentas restauradas, también cuando intercambiaron alias desde el respaldo. Se mantiene el criterio aprobado. La demostración añade un intercambio y una reasignación encadenada con PostgreSQL real; siguen rechazándose colisiones finales con el administrador protegido o cuentas cuyo alias no se restaura. No se sustituye preservación por rechazo de una copia válida.

@@ -282,7 +282,10 @@ export async function restoreFromBytes(bytes:Uint8Array, reason:string, u:AppUse
     await db().batch([stmt('DELETE FROM user_branches'),stmt('DELETE FROM branches')]);
     for(const r of data.branches) await stmt('INSERT INTO branches(id,name,normalized_name,address,description,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',[r.id,r.name,norm(r.name),r.address||'',r.description||'',r.active,r.created_at,r.updated_at]).run();
     // A backup is data, not authorization to recover credentials or reactivate old operators.
-    await stmt('UPDATE users SET active=0,can_export=0 WHERE id<>?',[u.id]).run();
+    // Release only aliases this transaction will replace so valid swaps pass uniqueness checks.
+    const replacedEmails=data.users.filter(r=>Object.hasOwn(r,'username')).map(r=>r.email.trim().toLowerCase());
+    await stmt(`UPDATE users SET active=0,can_export=0,
+      username=CASE WHEN lower(email)=ANY(?::text[]) THEN NULL ELSE username END WHERE id<>?`,[replacedEmails,u.id]).run();
     const userMap=new Map<string,string>();
     const userWrites: ReturnType<typeof stmt>[]=[];
     for(const r of data.users){
@@ -290,7 +293,7 @@ export async function restoreFromBytes(bytes:Uint8Array, reason:string, u:AppUse
       const existing=await first('SELECT id FROM users WHERE lower(email)=?',[email]);
       if(existing?.id===u.id){userMap.set(r.id,u.id);continue;}
       const accessName=username(r.username,false);
-      if(accessName&&await first('SELECT id FROM users WHERE lower(username)=? AND id IS DISTINCT FROM ?',[accessName.toLowerCase(),existing?.id??null]))fail(400,'Un nombre de acceso del respaldo ya está asignado en este sistema.');
+      if(accessName&&await first('SELECT id FROM users WHERE lower(username)=?',[accessName.toLowerCase()]))fail(400,'Un nombre de acceso del respaldo ya está asignado en este sistema.');
       if(existing){
         if(Object.hasOwn(r,'username'))userWrites.push(stmt('UPDATE users SET username=? WHERE id=?',[accessName,existing.id]));
         userMap.set(r.id,existing.id);

@@ -26,3 +26,12 @@ Presupuesto estimado de corrección:250 líneas funcionales y de pruebas, más d
 
 ## Corrección de ronda 1
 Siete archivos funcionales/de pruebas,133 líneas añadidas y40 eliminadas:173 dentro del presupuesto250. Suite125/125, typecheck, build:amplify y diff--check aprobados. F7/F8/F9 rechazaron respectivamente campo antiguo, contraseña constante y ruta de cierre inexistente; al restaurar código los tres pasaron. La revisión independiente del incremento queda pendiente.
+
+## Ronda 2
+Fuente fee2f7c, solo incremento desde63cd5ee. Tres observaciones →1 hallazgo único should-fix (F1/L39),0 blockers. Las tres lentes reprodujeron el rechazo400 de un respaldo válido después de intercambiar o reasignar alias entre cuentas también restauradas. Verificador independiente CONFIRMED por traza completa de exportación, cambios permitidos, validación y transacción contra ambos SHA. Los controles locales dirigidos de acceso y cierre pasaron. Veredicto consolidado APPROVE WITH NITS; se decide corregir el caso antes de publicar.
+
+El ledger advierte evidencia recurrente de AC5 en dos rondas. Se aplica clarify: requisito inalterado; faltaba demostrar conservación del estado final de varias cuentas. La spec ahora hace explícita esa demostración, sin rebajar el criterio. La prueba que fuerza vencimiento no acredita por sí sola la duración exacta de ventanas; el código y un control independiente de16min sí la comprobaron. Esa limitación anterior de cobertura no es un hallazgo nuevo del incremento.
+
+Presupuesto de la segunda corrección:70 líneas en restauración y pruebas. Liberar temporalmente, dentro de la misma transacción bloqueada, solo alias de cuentas existentes distintas del administrador actual cuyo campo se restaura; preservar administrador, cuentas ajenas y campos ausentes históricos. Luego verificar unicidad final y aplicar. Ronda3 limitada a este incremento.
+
+Corrección completada:50 líneas añadidas y6 eliminadas en2 archivos, dentro del presupuesto. Los casos de intercambio y cadena fallaron antes del arreglo; después8/8 comprobaciones focalizadas y130/130 de suite. La primera suite tuvo una desconexión PostgreSQL durante limpieza de una prueba existente; repetición exacta pasó, sin cambios de fuente. Tipos, compilación Amplify y diff--check correctos. Ronda3 pendiente.
