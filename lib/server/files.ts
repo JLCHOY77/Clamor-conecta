@@ -1,3 +1,4 @@
+import {username,assertUsernameOwner} from '../username';
 import sharp from 'sharp';
 import { db, all, first, stmt, auditStmt, fail, admin, writer, text, uid, now, cedNorm, norm, validDate, iso, personAccess, type AppUser, type Row } from './core';
 import { withTransaction, query } from '../../db/postgres';
@@ -87,7 +88,7 @@ export async function downloadBackup(u: AppUser) {
     await query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     const data = {} as BackupData;
     for (const table of tables) {
-      const projection = table === 'users' ? 'id,email,name,role,active,can_export,created_at,updated_at' : '*';
+      const projection = table === 'users' ? 'id,email,username,name,role,active,can_export,created_at,updated_at' : '*';
       data[table] = await all(`SELECT ${projection} FROM ${table}`);
     }
     const stored = await all('SELECT id,person_id,content,content_type,size FROM photos');
@@ -153,11 +154,13 @@ async function validateBackup(value: unknown) {
     }
   }
   if (data.people.length > 500 || data.visits.length > 2000 || data.intakes.length > 5000 || b.photos.length > 500) fail(400, 'El respaldo supera los límites de restauración de la interfaz.');
-  const emails = new Set<string>();
+  const emails = new Set<string>(),usernames=new Set<string>();
   for (const row of data.users) {
     const email = string(row.email, 'Correo', 254, true).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || emails.has(email)) fail(400, 'Correo inválido o duplicado en el respaldo.');
-    emails.add(email); string(row.name, 'Nombre de usuario', 100, true);
+    emails.add(email); string(row.name, 'Nombre completo', 100, true);
+    const accessName=username(row.username,false);assertUsernameOwner(accessName,email);
+    if(accessName){if(usernames.has(accessName.toLowerCase()))fail(400,'Nombre de acceso duplicado en el respaldo.');usernames.add(accessName.toLowerCase());}
     if (!['admin','operator','viewer'].includes(row.role)) fail(400, 'Rol inválido en el respaldo.');
     flag(row.active); flag(row.can_export); date(row.created_at, 'Creación'); date(row.updated_at, 'Actualización');
   }
@@ -285,9 +288,11 @@ export async function restoreFromBytes(bytes:Uint8Array, reason:string, u:AppUse
       const email=r.email.toLowerCase().trim();
       const existing=await first('SELECT id FROM users WHERE lower(email)=?',[email]);
       if(existing){userMap.set(r.id,existing.id);continue;}
+      const accessName=username(r.username,false);
+      if(accessName&&await first('SELECT id FROM users WHERE lower(username)=?',[accessName.toLowerCase()]))fail(400,'Un nombre de acceso del respaldo ya está asignado en este sistema.');
       let id=r.id;
       if(await first('SELECT id FROM users WHERE id=?',[id]))id=uid();
-      await stmt('INSERT INTO users(id,email,name,role,active,can_export,identity_id,created_at,updated_at) VALUES(?,?,?,?,0,0,NULL,?,?)',[id,email,r.name,r.role,r.created_at,r.updated_at]).run();
+      await stmt('INSERT INTO users(id,email,username,name,role,active,can_export,identity_id,created_at,updated_at) VALUES(?,?,?,?,?,0,0,NULL,?,?)',[id,email,accessName,r.name,r.role,r.created_at,r.updated_at]).run();
       userMap.set(r.id,id);
     }
     // Preserve assignments for reference, but confidential grants must be explicitly reassigned.

@@ -1,3 +1,4 @@
+import {login,logout} from './login';
 import {handleRestoreUpload} from './restore-upload';
 import {readJson} from './request-json';
 import {getIntake} from './intakes';
@@ -11,6 +12,8 @@ export function handle(req:Request):Promise<Response>{return withAuthRequest(req
 async function handleRequest(req: Request): Promise<Response> {
     try {
         const url = new URL(req.url), path = url.pathname.replace(/\/$/, '');
+        if(path==='/api/login')return await login(req);
+        if(path==='/api/logout')return await logout(req);
         if (req.method === 'POST')
             checkOrigin(req);
         if (path === '/api/state') {

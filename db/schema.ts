@@ -2,10 +2,10 @@ import { sql } from 'drizzle-orm';
 import { pgTable, text, integer, uniqueIndex, index, customType } from 'drizzle-orm/pg-core';
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 export const users = pgTable('users', {
-  id: text('id').primaryKey(), email: text('email').notNull(), name: text('name').notNull(), role: text('role').notNull(),
+  id: text('id').primaryKey(), email: text('email').notNull(), username: text('username'), name: text('name').notNull(), role: text('role').notNull(),
   active: integer('active').notNull().default(1), can_export: integer('can_export').notNull().default(0), identity_id: text('identity_id'),
   created_at: text('created_at').notNull(), updated_at: text('updated_at').notNull(),
-}, t => [uniqueIndex('users_email_unique').on(sql`lower(${t.email})`), uniqueIndex('users_identity_unique').on(t.identity_id)]);
+}, t => [uniqueIndex('users_email_unique').on(sql`lower(${t.email})`), uniqueIndex('users_identity_unique').on(t.identity_id), uniqueIndex('users_username_unique').on(sql`lower(${t.username})`)]);
 export const branches = pgTable('branches', {
   id: text('id').primaryKey(), name: text('name').notNull(), normalized_name: text('normalized_name').notNull(),
   address: text('address').notNull().default(''), description: text('description').notNull().default(''), active: integer('active').notNull().default(1),

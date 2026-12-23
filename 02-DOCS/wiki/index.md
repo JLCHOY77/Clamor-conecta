@@ -17,3 +17,6 @@
 - [Revisión Amplify completada](sdd/reviews/amplify-ingresos.md)
 - [Vista previa publicada](sdd/releases/preview-amplify.md)
 - [Verificación real de vista previa](sdd/verifications/preview-amplify-2026-12-23.md)
+
+- [Acceso por nombre de usuario](sdd/specs/acceso-usuario.md)
+- [Plan de acceso por usuario](sdd/plans/acceso-usuario.md)

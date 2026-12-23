@@ -9,4 +9,5 @@ export function authClient(){
  }
  return client.auth;
 }
-export async function signOut(){const {error}=await authClient().signOut();if(error)throw new Error('No se pudo cerrar la sesión. Intenta nuevamente.');window.location.assign('/login');}
+export async function signIn(identifier:string,password:string){const response=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier,password})});const result=await response.json() as {error?:string};if(!response.ok)throw new Error(result.error||'No se pudo iniciar sesión.');}
+export async function signOut(){const response=await fetch('/api/logout',{method:'POST'});if(!response.ok)throw new Error('No se pudo cerrar la sesión. Intenta nuevamente.');window.location.assign('/login');}

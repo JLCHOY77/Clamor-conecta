@@ -1,3 +1,12 @@
+CAMBIO EN CURSO — ACCESO POR USUARIO
+Usuario pidió nombre de usuario y contraseña además del correo y eligió JLCHOY77.
+Su correo jlg477@gmail.com ya está verificado en AWS; sistema aún vacío al comenzar.
+Base nueva f608bc9; spec/plan/progress acceso-usuario en 02-DOCS/wiki/sdd/.
+Implementación acoplada delegada en username_implementation. No publicar hasta suite/build y panel de tres lentes.
+Script de comprobación cloud preparado en .local-tools/username-preview-smoke.mjs; no ejecutarlo antes del despliegue del cambio.
+Mantener preview solamente, plan sin cambios; no pedir la contraseña ni repetir verificación de correo.
+
+--- Última publicación completada ---
 CLAMOR CONECTA — ACTUALIZACIÓN 23-12-2026
 
 PUBLICACIÓN AUTORIZADA Y EJECUTADA

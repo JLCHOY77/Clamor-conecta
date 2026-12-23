@@ -23,6 +23,7 @@ const base = 'https://registro.test';
 await test('Integración con PostgreSQL real en un entorno temporal', async t => {
   const originalDatabaseUrl = process.env.CLAMOR_DATABASE_URL;
   const originalOwner = process.env.CLAMOR_OWNER_EMAIL;
+  const originalOwnerUsername=process.env.CLAMOR_OWNER_USERNAME;process.env.CLAMOR_OWNER_USERNAME="JLCHOY77";
   const postgres = await startTestPostgres();
   process.env.CLAMOR_OWNER_EMAIL = owner.email;
   let restorePostgres;
@@ -65,13 +66,21 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       const initial=await json('/api/state');assert.equal(initial.status,200);assert.equal(initial.data.needs_setup,true);
       const setup=await json('/api/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(setup.status,200,JSON.stringify(setup.data));
       state=(await json('/api/state')).data;adminId=state.user.id;
-      assert.equal(state.user.role,'admin');assert.equal(state.branches.length,4);
+      assert.equal(state.user.role,'admin');assert.equal(state.user.username,'JLCHOY77');assert.equal(state.branches.length,4);
       assert.deepEqual(state.branches.map(x=>x.name).sort(),['Central','San Miguelito','Chorrera','Chiriquí'].sort());
       assert.ok((await json('/api/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status>=400);
     });
     await t.test('AC5/9: invitación obligatoria y rechazo de origen ajeno',async()=>{
       assert.equal((await json('/api/state',{}, {...viewer,email:'unknown@example.test'})).status,403);
       const csrf=await request('/api/action',{method:'POST',headers:{origin:'https://otro.test','content-type':'application/json'},body:JSON.stringify({action:'branch.save',payload:{name:'No debe crearse'}})});assert.equal(csrf.status,403);
+    });
+    await t.test('Alias: solo administrador asigna nombres válidos y únicos',async()=>{
+      const payload={email:'alias@example.test',username:'Operador_Alias',name:'Prueba alias',role:'viewer',active:1,can_export:0,branch_ids:[]};
+      assert.equal((await action('user.save',{...payload,username:undefined})).status,400);
+      assert.equal((await action('user.save',{...payload,username:'JLCHOY77'})).status,400);
+      const saved=await action('user.save',payload);assert.equal(saved.status,200,JSON.stringify(saved));
+      assert.equal((await action('user.save',{...payload,email:'different@example.test',username:'operador_alias'})).status,409);
+      assert.equal((await action('user.save',{...payload,username:'has spaces'})).status,400);
     });
     await t.test('AC1: expediente válido y cédula normalizada única',async()=>{
       person=await savePerson();assert.ok(person);
@@ -120,8 +129,8 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       const audit=(await json('/api/data?view=audit')).data.rows;assert.ok(audit.some(a=>a.reason==='Anulación de prueba'));
     });
     await t.test('AC5: roles, sucursales y permisos aplicados en servidor',async()=>{
-      let r=await action('user.save',{email:operator.email,name:'Operadora',role:'operator',active:1,can_export:0,branch_ids:[state.branches[0].id],confidential_branch_ids:[state.branches[0].id]});assert.equal(r.status,200,JSON.stringify(r));operatorId=r.data.id;
-      r=await action('user.save',{email:viewer.email,name:'Consulta',role:'viewer',active:1,can_export:0,branch_ids:[state.branches[0].id]});assert.equal(r.status,200);viewerId=r.data.id;
+      let r=await action('user.save',{email:operator.email,username:'Operadora_1',name:'Operadora',role:'operator',active:1,can_export:0,branch_ids:[state.branches[0].id],confidential_branch_ids:[state.branches[0].id]});assert.equal(r.status,200,JSON.stringify(r));operatorId=r.data.id;
+      r=await action('user.save',{email:viewer.email,username:'Consulta_1',name:'Consulta',role:'viewer',active:1,can_export:0,branch_ids:[state.branches[0].id]});assert.equal(r.status,200);viewerId=r.data.id;
       assert.equal((await action('person.save',{first_name:'No',last_name:'Debe',cedula:'NO',declared_age:20,occupation:'Prueba'},viewer)).status,403);
       assert.equal((await action('branch.save',{name:'No permitida'},operator)).status,403);
       assert.equal((await action('visit.enter',{person_id:person,branch_id:state.branches[1].id},operator)).status,403);
@@ -187,7 +196,7 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
     const scopedViewer={userId:'test-scoped-viewer',email:'scoped@example.test',displayName:'Consulta limitada',fullName:'Consulta limitada',emailVerified:true};
     let scopedViewerId,confidential,restrictedPerson;
     await t.test('AC5/9 A: visita histórica autorizada no revela presencia actual de otra sucursal',async()=>{
-      const r=await action('user.save',{email:scopedViewer.email,name:scopedViewer.displayName,role:'viewer',active:1,can_export:1,branch_ids:[state.branches[0].id]});assert.equal(r.status,200);scopedViewerId=r.data.id;
+      const r=await action('user.save',{email:scopedViewer.email,username:'Consulta_2',name:scopedViewer.displayName,role:'viewer',active:1,can_export:1,branch_ids:[state.branches[0].id]});assert.equal(r.status,200);scopedViewerId=r.data.id;
       confidential=await savePerson({cedula:'SCOPE-1',first_name:'Confidencial'});
       await closedVisit(confidential,state.branches[0].id,'2020-02-01T15:00:00.000Z','2020-02-01T16:00:00.000Z');
       await closedVisit(confidential,state.branches[1].id,'2020-02-02T15:00:00.000Z',null);
@@ -389,6 +398,7 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
     await postgres.stop();
     if(originalDatabaseUrl===undefined)delete process.env.CLAMOR_DATABASE_URL;else process.env.CLAMOR_DATABASE_URL=originalDatabaseUrl;
     if(originalOwner===undefined)delete process.env.CLAMOR_OWNER_EMAIL;else process.env.CLAMOR_OWNER_EMAIL=originalOwner;
+    if(originalOwnerUsername===undefined)delete process.env.CLAMOR_OWNER_USERNAME;else process.env.CLAMOR_OWNER_USERNAME=originalOwnerUsername;
     delete globalThis.__registroTestIdentity;
   }
 });
