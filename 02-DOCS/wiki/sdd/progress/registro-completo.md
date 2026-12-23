@@ -5,6 +5,8 @@ Actualización explícita durante el trabajo: escoger sucursal obligatoriamente 
 ## Decision queue
 - [review-after] Q1 — Mantener ámbito editable por rol: generales para operador, privados solo administrador; no ampliar permisos por exigir completitud.
 - [review-after] Q2 — Mantener identidad esencial y edad/nacimiento; observaciones generales extra al PDF opcionales.
+- [review-after] Q3 — Corrección global a desconocido: administrador con confirmación expresa y mismo motivo aplicado solo donde falta; operador no retira dato conocido. Preservar razones previas, otros campos y confidenciales. Supuesto técnico del modo automático para resolver contradicción entre completitud y preservación; no nueva aprobación humana.
+- [review-after] Q4 — Firma: validación de formato/contenido visible y revisión humana del trazo. No autenticidad/certificación legal automática. Se mantienen obligatoriedad y excepción justificada.
 ## Estado
 Diagnóstico y cuatro páginas PDF cotejados. Confirmación de DB solo lectura:1 persona, sin visitas ni ficha, no eliminada. Especificación/plan aprobados por solicitud y aclaraciones. Implementación en curso.
 
@@ -12,4 +14,4 @@ RED observado en `/private/tmp/clamor-reg-red-browser.log`: API mínima acepta f
 ## Evidencia local cerrada
 Suite final162/162, sin omitidas, con Chrome y PostgreSQL (`/private/tmp/clamor-reg-serial-frozen.log`). Tipos/build final y diff check aprobados. Captura móvil estable inspeccionada por raíz. Foto ficticia mayor de3MiB preparada en navegador a803831B y guardada/recargada; fallo de reemplazo conserva foto previa. Cobertura por clave y cuatro falsificaciones detectadas por pruebas: obligatoriedad, rol privado, rollback y filtro heredado.
 ## Evidencia pendiente
-Ronda1 del panel completada en91ae5c1:8 reportados,7 únicos confirmados,0 bloqueos y7should-fix. Se corrigen antes de publicar: callback de firma, selección exacta tras guardar, imagen de firma vacía, consistencia de datos compartidos y tres déficits de cobertura. Estimación400 líneas adicionales. Luego revisión solo del delta (ronda2), publicación y recorrido AWS con fixtures propios eliminados, conservando auditoría inmutable.
+Rondas1/2 completadas con12 grupos confirmados no bloqueantes, corregidos. Suite final167/167 con navegador/PostgreSQL, tipos/build/diffcheck verdes. Diff funcional acumulado1496 líneas en17archivos, dentro del objetivo1600/20. Pendiente tercer panel del delta, publicación y recorrido AWS con fixtures propios eliminados, conservando auditoría inmutable. Ver decisiones Q3/Q4 y evidencia de revisión para las aclaraciones en modo automático.

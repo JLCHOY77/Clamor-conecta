@@ -149,6 +149,32 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
         await page.getByRole('heading',{name:'Personas',exact:true}).waitFor();
         if(process.env.CLAMOR_REG_UI_CAPTURE)await page.screenshot({path:join(process.env.CLAMOR_REG_UI_CAPTURE,'personas.png'),animations:'disabled'});
       });
+      const ink=Buffer.alloc(24*24*4);
+      for(let n=2;n<20;n++){
+        ink[(n*24+3)*4+3]=255;
+        ink[(19*24+n)*4+3]=255;
+      }
+      const signatureFile={name:'trazo-ficticio.png',mimeType:'image/png',buffer:await sharp(ink,{raw:{width:24,height:24,channels:4}}).png().toBuffer()};
+      async function deferUpload(upload){
+        await page.evaluate(()=>{
+          const original=window.createImageBitmap;
+          window.createImageBitmap=(...args)=>{
+            window.createImageBitmap=original;
+            return new Promise((resolve,reject)=>{
+              window.finishSignatureDecode=()=>original(...args).then(resolve,reject);
+            });
+          };
+        });
+        await upload.setInputFiles(signatureFile);
+        await page.waitForFunction(()=>typeof window.finishSignatureDecode==='function');
+      }
+      async function releaseUpload(){
+        await page.evaluate(async()=>{
+          await window.finishSignatureDecode();
+          delete window.finishSignatureDecode;
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        });
+      }
       await t.test('la firma diferida conserva ediciones recientes y se cancela al desmontar el campo',async()=>{
         await open();
         await page.getByRole('button',{name:'Personas',exact:true}).click();
@@ -159,39 +185,52 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
         await dialog.locator('summary',{hasText:'Vinculación con Clamor'}).click();
         const registrationNumber=dialog.locator('#general-registration_number');
         const upload=dialog.locator('#general-participant_signature');
-        async function deferUpload(){
-          await page.evaluate(()=>{
-            const original=window.createImageBitmap;
-            window.createImageBitmap=(...args)=>{
-              window.createImageBitmap=original;
-              return new Promise((resolve,reject)=>{
-                window.finishSignatureDecode=()=>original(...args).then(resolve,reject);
-              });
-            };
-          });
-          await upload.setInputFiles(join(root,'tests/fixtures/valid.png'));
-          await page.waitForFunction(()=>typeof window.finishSignatureDecode==='function');
-        }
-        async function releaseUpload(){
-          await page.evaluate(async()=>{
-            await window.finishSignatureDecode();
-            delete window.finishSignatureDecode;
-            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-          });
-        }
         await registrationNumber.fill('Original');
-        await deferUpload();
+        await deferUpload(upload);
         await registrationNumber.fill('Edición posterior');
         await releaseUpload();
         await dialog.getByAltText('Firma del seminarista registrada').waitFor();
         assert.equal(await registrationNumber.inputValue(),'Edición posterior');
-        await deferUpload();
+        await deferUpload(upload);
         const availability=dialog.locator('#general-participant_signature-exception');
         await availability.selectOption('No dispone');
         const reason=dialog.locator('#general-participant_signature-reason');
         await reason.fill('Excepción ficticia posterior');
         await releaseUpload();
         assert.equal(await reason.inputValue(),'Excepción ficticia posterior');
+        assert.equal(await dialog.getByAltText('Firma del seminarista registrada').count(),0);
+      });
+      await t.test('una firma pendiente bloquea el envío y se conserva tras un guardado fallido',async()=>{
+        const branch=state.branches[0].id;
+        const original=registration(branch,{first_name:'Firma',last_name:'Pendiente',cedula:'REG-FIRMA-PENDIENTE'});
+        const marker=await sharp({create:{width:8,height:8,channels:4,background:'#fff'}}).extend({top:0,left:0,bottom:2,right:2,background:'#242124'}).png().toBuffer();
+        original.general.participant_signature='data:image/png;base64,'+marker.toString('base64');
+        delete original.general.exceptions.participant_signature;
+        assert.equal((await action('person.save',original)).status,200);
+        await open();
+        await page.getByRole('button',{name:'Personas',exact:true}).click();
+        await page.getByRole('button',{name:'Editar expediente de Firma Pendiente'}).click();
+        const dialog=page.getByRole('dialog');
+        await dialog.locator('[name=branch_id]').selectOption(branch);
+        const summary=dialog.locator('summary',{hasText:'Vinculación con Clamor'});
+        await summary.click();
+        const image=dialog.getByAltText('Firma del seminarista registrada'), previous=await image.getAttribute('src');
+        const upload=dialog.locator('#general-participant_signature');
+        await deferUpload(upload);
+        const save=dialog.getByRole('button',{name:'Guardar cambios'});
+        assert.equal(await save.isDisabled(),true);
+        assert.equal(await image.getAttribute('src'),previous);
+        await releaseUpload();
+        assert.notEqual(await image.getAttribute('src'),previous);
+        const replacement=await image.getAttribute('src');
+        await page.route('**/api/registration',route=>route.fulfill({status:409,json:{error:'Conflicto de guardado ficticio'}}),{times:1});
+        await save.click();
+        await dialog.getByRole('alert').filter({hasText:'Conflicto de guardado ficticio'}).waitFor();
+        assert.equal(await image.getAttribute('src'),replacement);
+        await deferUpload(upload);
+        await dialog.locator('[name=branch_id]').selectOption(state.branches[1].id);
+        await releaseUpload();
+        await dialog.locator('#general-participant_signature').waitFor({state:'attached'});
         assert.equal(await dialog.getByAltText('Firma del seminarista registrada').count(),0);
       });
       await t.test('Registrar persona muestra la ficha PDF y abre el expediente exacto tras guardar',async t=>{
@@ -254,7 +293,7 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
         await dialog.locator('#general-referral_other-reason').fill('Origen no precisado');
         await dialog.locator('#general-referral_source').selectOption('TV');
         assert.equal(await dialog.locator('#general-referral_other').count(),0);
-        await dialog.locator('#general-participant_signature').setInputFiles(join(root,'tests/fixtures/valid.png'));
+        await dialog.locator('#general-participant_signature').setInputFiles(signatureFile);
         await dialog.getByAltText('Firma del seminarista registrada').waitFor();
         for(const id of [
           ...generalFields.filter(key=>!['registration_number','education','referral_source','participant_signature'].includes(key)).map(key=>'general-'+key),
@@ -307,15 +346,45 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
         release();await responseDelivered;
         await dialog.locator('summary',{hasText:'Inscripción y contacto'}).click();
         assert.equal(await dialog.locator('#general-registration_number').inputValue(),'NAVEGADOR-2');
+        const confirmation=dialog.locator('[name=confirm_shared_correction]');
+        await dialog.locator('#occupation-exception').selectOption('No dispone');
+        assert.equal(await confirmation.isChecked(),false);
+        assert.equal(await confirmation.evaluate(input=>input.validity.valueMissing),true);
+        await confirmation.check();
+        await dialog.locator('#birth_date-exception').selectOption('No dispone');
+        assert.equal(await confirmation.isChecked(),false);
+        await dialog.locator('#occupation-exception').selectOption('');
+        await dialog.locator('[name=occupation]').fill('Prueba');
+        await dialog.locator('#birth_date-exception').selectOption('');
+        await dialog.locator('[name=birth_date]').fill('1990-02-02');
         await dialog.locator('#general-registration_number').fill('NAVEGADOR-2-EDITADA');
-        const edit=page.waitForResponse(response=>response.url().endsWith('/api/registration'));
-        await save.click();
-        assert.equal((await edit).status(),200);
+        let unlockDetail;
+        const holdDetail=new Promise(resolve=>{unlockDetail=resolve;});
+        await page.route('**/api/data?view=people&person='+id,async route=>{
+          await holdDetail;
+          try{await route.continue();}catch{}
+        },{times:1});
+        try{
+          const detailRequest=page.waitForRequest(req=>req.url().includes('/api/data?view=people&person='+id));
+          const edit=page.waitForResponse(response=>response.url().endsWith('/api/registration'));
+          await save.click();
+          assert.equal((await edit).status(),200);
+          await detailRequest;
+          await page.getByRole('status').filter({hasText:'Cambios guardados correctamente.'}).waitFor();
+          await dialog.waitFor({state:'hidden'});
+          await page.getByRole('button',{name:'Registrar persona',exact:true}).click();
+          await dialog.getByRole('heading',{name:'Registrar persona',exact:true}).waitFor();
+        } finally {unlockDetail();}
+        await page.waitForLoadState('networkidle');
+        await dialog.getByRole('heading',{name:'Registrar persona',exact:true}).waitFor();
+        await dialog.getByRole('button',{name:'Cerrar ventana'}).click();
+        assert.equal(await dialog.count(),0);
         assert.equal((await json(intakeQuery(secondBranch.id))).data.general.registration_number,'NAVEGADOR-2-EDITADA');
         assert.deepEqual((await json(intakeQuery(firstBranch.id))).data.general,snapshot.general);
         {
           await page.setViewportSize({width:390,height:844});
-          await dialog.getByRole('button',{name:'Editar',exact:true}).click();
+          await page.getByLabel('Buscar registros').fill('Navegador Ficticia');
+          await page.getByRole('button',{name:'Editar expediente de Navegador Ficticia'}).click();
           await dialog.locator('[name=branch_id]').selectOption(secondBranch.id);
           await dialog.locator('#general-registration_number').waitFor({state:'attached'});
           const mobile=await dialog.evaluate(element=>{
@@ -360,12 +429,15 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
           assert.equal(await dialog.locator('[name=occupation]').inputValue(),'Docente');
           assert.equal(await dialog.locator('[name=birth_date]').inputValue(),'1990-02-02');
           await dialog.locator('#general-registration_number').fill('OP-EDITADA');
+          await page.route('**/api/data?view=people&person='+id,route=>route.fulfill({status:500,json:{error:'Detalle no disponible'}}),{times:1});
           const sent=page.waitForResponse(res=>res.url().endsWith('/api/registration'));
           await dialog.getByRole('button',{name:'Guardar cambios'}).click();
           const response=await sent;
           assert.equal(response.status(),200);
           assert.equal(Object.hasOwn(JSON.parse(lastRegistration.get('payload')),'confidential'),false);
-          await dialog.getByRole('heading',{name:'Prueba Operador',exact:true}).waitFor();
+          await dialog.waitFor({state:'hidden'});
+          await page.getByRole('status').filter({hasText:'Cambios guardados correctamente.'}).waitFor();
+          assert.equal(await page.getByRole('button',{name:'Registrar persona',exact:true}).isEnabled(),true);
         } finally {browserIdentity=owner;}
         const after=(await json(query)).data;
         assert.equal(after.general.registration_number,'OP-EDITADA');
@@ -450,41 +522,67 @@ await test('Integración con PostgreSQL real en un entorno temporal', async t =>
       assert.equal((await action('user.save',{id:viewerId,email:viewer.email,name:'Consulta',role:'viewer',active:0,can_export:0,branch_ids:[state.branches[0].id]})).status,200);
       assert.equal((await json('/api/state',{},viewer)).status,403);
     });
-    await t.test('otra ficha conserva la ocupación y el nacimiento compartidos al intentar borrarlos',async()=>{
-      const [a,b]=state.branches;
-      const original=registration(a.id,{cedula:'REG-COMPARTIDO',birth_date:'1990-02-02'});
+    await t.test('corregir datos compartidos a desconocidos requiere admin y confirmación expresa',async()=>{
+      const [a,b,c]=state.branches;
+      const cedula='REG-COMPARTIDO', original=registration(c.id,{cedula,occupation:''});
+      original.general.exceptions.occupation=exception('Motivo histórico propio');
       const {status,data:{id}}=await action('person.save',original);
       assert.equal(status,200);
-      const current=registration(b.id,{id,cedula:original.cedula,birth_date:original.birth_date});
-      const readIntake=branch=>DB.prepare('SELECT general_json FROM intakes WHERE person_id=? AND branch_id=?').bind(id,branch).first();
-      const firstSheet=await readIntake(a.id);
-      for(const [field,blank] of [['occupation',''],['birth_date',null]]){
-        const changed=structuredClone(current);
-        changed[field]=blank;
-        changed.general.exceptions[field]=exception();
-        const result=await register(changed);
-        assert.equal(result.status,409,field);
-        assert.equal(await readIntake(b.id),null);
-        const saved=(await json('/api/data?view=people&person='+id)).data.rows[0];
-        assert.equal(saved[field],original[field]);
-        assert.deepEqual(await readIntake(a.id),firstSheet);
+      const known=registration(a.id,{id,cedula,birth_date:'1990-02-02'});
+      assert.equal((await action('person.save',known)).status,200);
+      assert.equal((await action('person.save',{...known,branch_id:b.id,occupation:'Analista',birth_date:'1991-03-05'})).status,200);
+      const read=async()=>Object.fromEntries((await DB.prepare('SELECT branch_id,general_json FROM intakes WHERE person_id=?').bind(id).all()).results.map(row=>[row.branch_id,JSON.parse(row.general_json)]));
+      const reserved=async()=> (await DB.prepare('SELECT data_json FROM intake_confidential c JOIN intakes i ON i.id=c.intake_id WHERE i.person_id=? ORDER BY i.branch_id').bind(id).all()).results;
+      const before=await read(), confidentialBefore=await reserved();
+      const correction={...known,occupation:'',birth_date:null};
+      correction.general.exceptions.occupation=exception('Motivo compartido de prueba');
+      correction.general.exceptions.birth_date=exception('Nacimiento no verificable en la prueba');
+      const {confidential:_,...operatorChange}=correction;
+      const only=registration(a.id,{cedula:'REG-SOLO-COMPARTIDO',birth_date:'1990-02-02'});
+      const {data:{id:onlyId}}=await action('person.save',only);
+      const denied=await register({...operatorChange,confirm_shared_correction:true},null,operator);
+      const deniedOnly=await register({...operatorChange,id:onlyId,cedula:only.cedula,confirm_shared_correction:true},null,operator);
+      assert.equal(denied.status,403);
+      assert.deepEqual(denied,deniedOnly);
+      for(const confirm of [undefined,'true',false]){
+        assert.equal((await register({...correction,confirm_shared_correction:confirm})).status,409);
       }
-      assert.equal((await action('person.save',{...current,occupation:'Analista',birth_date:'1991-03-05'})).status,200);
-      assert.deepEqual(await readIntake(a.id),firstSheet);
-      assert.equal((await action('intake.save',{person_id:id,branch_id:a.id,general:original.general})).status,200);
+      const missing=structuredClone(correction);
+      delete missing.general.exceptions.birth_date;
+      assert.equal((await register({...missing,confirm_shared_correction:true})).status,400);
+      assert.deepEqual(await read(),before);
+      const personBefore=(await json('/api/data?view=people&person='+id)).data.rows[0];
+      assert.equal(personBefore.occupation,'Analista');
+      assert.equal(personBefore.birth_date,'1991-03-05');
+      assert.equal((await register({...correction,confirm_shared_correction:true})).status,200);
+      const after=await read();
+      assert.deepEqual(await reserved(),confidentialBefore);
+      for(const branch of [b,c]){
+        assert.deepEqual(after[branch.id],{...before[branch.id],exceptions:{...before[branch.id].exceptions,
+          occupation:before[branch.id].exceptions.occupation||correction.general.exceptions.occupation,
+          birth_date:before[branch.id].exceptions.birth_date||correction.general.exceptions.birth_date,
+        }});
+      }
+      const personAfter=(await json('/api/data?view=people&person='+id)).data.rows[0];
+      assert.equal(personAfter.occupation,'');
+      assert.equal(personAfter.birth_date,null);
+      const audits=(await DB.prepare('SELECT after_json FROM audit WHERE entity_id=?').bind(id).all()).results;
+      assert.equal(JSON.stringify(audits).includes('Motivo compartido de prueba'),false);
     });
     const blankSignature=async background=>'data:image/png;base64,'+
       (await sharp({create:{width:600,height:200,channels:4,background}}).png().toBuffer()).toString('base64');
     await t.test('un PNG sin trazo se rechaza en las dos rutas de escritura',async()=>{
-      for(const background of ['#00000000','#ffffffff']){
+      const crop=await sharp({create:{width:400,height:100,channels:4,background:'#f4ecd8'}})
+        .extend({top:0,left:0,bottom:100,right:200,background:'#00000000'}).png().toBuffer();
+      for(const png of [await blankSignature('#00000000'),await blankSignature('#ffffffff'),'data:image/png;base64,'+crop.toString('base64')]){
         const payload=registration(state.branches[0].id,{cedula:'REG-FIRMA-VACIA'});
-        payload.general.participant_signature=await blankSignature(background);
+        payload.general.participant_signature=png;
         delete payload.general.exceptions.participant_signature;
         const creation=await register(payload);
-        assert.equal(creation.status,400,background);
+        assert.equal(creation.status,400);
         assert.match(creation.data.error,/firma.*contenido/i);
         const update=await action('intake.save',{person_id:second,branch_id:payload.branch_id,general:payload.general});
-        assert.equal(update.status,400,background);
+        assert.equal(update.status,400);
         assert.match(update.data.error,/firma.*contenido/i);
       }
     });

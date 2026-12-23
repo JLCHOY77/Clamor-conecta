@@ -34,12 +34,18 @@ export function ExceptionField({id,label,value,disabled,canExcept=true,onChange,
   </div>;
 }
 
+type SignatureProgress = (id:string,pending:boolean)=>void;
 const signaturePattern = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
-function SignatureField({id,label,value,disabled,required,onChange}:{id:string;label:string;value:string;disabled:boolean;required:boolean;onChange:(value:string)=>void}) {
+function SignatureField({id,label,value,disabled,required,onChange,onPreparing}:{
+  id:string;label:string;value:string;disabled:boolean;required:boolean;onChange:(value:string)=>void;onPreparing?:SignatureProgress;
+}) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const drawing=useRef(false),uploadVersion=useRef(0);
   const [error,setError]=useState('');
   const [dirty,setDirty]=useState(false);
+  useEffect(()=>()=>onPreparing?.(id,false),[id,onPreparing]);
+  function cancelUpload(){uploadVersion.current++;onPreparing?.(id,false);}
+
   useEffect(()=>{setDirty(false);setError('');const context=canvas.current?.getContext('2d');context?.clearRect(0,0,600,200);},[value]);
   function position(e:PointerEvent<HTMLCanvasElement>) {
     const bounds=e.currentTarget.getBoundingClientRect();
@@ -48,7 +54,7 @@ function SignatureField({id,label,value,disabled,required,onChange}:{id:string;l
   function start(e:PointerEvent<HTMLCanvasElement>) {
     if(disabled)return;
     const context=canvas.current?.getContext('2d');if(!context)return;
-    uploadVersion.current++;drawing.current=true;e.currentTarget.setPointerCapture(e.pointerId);
+    cancelUpload();drawing.current=true;e.currentTarget.setPointerCapture(e.pointerId);
     const point=position(e);context.strokeStyle='#242124';context.lineWidth=2.5;context.lineCap='round';context.beginPath();context.moveTo(point.x,point.y);context.lineTo(point.x+.1,point.y+.1);context.stroke();setDirty(true);
   }
   function move(e:PointerEvent<HTMLCanvasElement>) {if(!drawing.current||disabled)return;const context=canvas.current?.getContext('2d');if(!context)return;const point=position(e);context.lineTo(point.x,point.y);context.stroke();}
@@ -60,11 +66,13 @@ function SignatureField({id,label,value,disabled,required,onChange}:{id:string;l
   }
   async function upload(file:File|undefined) {
     if(!file||disabled)return;
-    const owner=canvas.current, version=++uploadVersion.current;
+    cancelUpload();
+    const owner=canvas.current, version=uploadVersion.current;
     const isCurrent=()=>owner!==null&&canvas.current===owner&&uploadVersion.current===version;
     setError('');
     if(file.type!=='image/png'||file.size>2*1024*1024){setError('Selecciona una imagen PNG de hasta 2 MB.');return;}
     let bitmap:ImageBitmap|undefined;
+    onPreparing?.(id,true);
     try {
       bitmap=await createImageBitmap(file);
       if(!isCurrent())return;
@@ -76,7 +84,7 @@ function SignatureField({id,label,value,disabled,required,onChange}:{id:string;l
       const data=target.toDataURL('image/png');if(data.length>50000)throw new Error('La imagen es demasiado compleja. Usa una imagen de la firma sin fondo.');
       onChange(data);
     } catch(e){if(isCurrent())setError(e instanceof Error?e.message:'No se pudo leer la firma.');}
-    finally{bitmap?.close();}
+    finally{bitmap?.close();if(isCurrent())onPreparing?.(id,false);}
   }
   return <div className="field wide" style={{marginTop:8}}>
     <span id={`${id}-label`}>{label}</span>
@@ -85,8 +93,8 @@ function SignatureField({id,label,value,disabled,required,onChange}:{id:string;l
       <canvas ref={canvas} width={600} height={200} aria-labelledby={`${id}-label`} role="img" aria-description="Área de dibujo; también puedes cargar la firma desde un archivo PNG." onPointerDown={start} onPointerMove={move} onPointerUp={()=>{drawing.current=false;}} onPointerCancel={()=>{drawing.current=false;}} style={{maxWidth:'100%',width:600,height:160,border:'1px solid #b9b9b9',borderRadius:8,touchAction:'none',background:'#fff'}}/>
       <div className="button-row">
         <button type="button" className="btn secondary small" disabled={!dirty} onClick={store}>Usar este trazo</button>
-        <button type="button" className="btn ghost small" onClick={()=>{uploadVersion.current++;canvas.current?.getContext('2d')?.clearRect(0,0,600,200);setDirty(false);setError('');}}>Limpiar trazo</button>
-        {value&&<button type="button" className="btn ghost small" onClick={()=>{uploadVersion.current++;onChange('');}}>Quitar firma registrada</button>}
+        <button type="button" className="btn ghost small" onClick={()=>{cancelUpload();canvas.current?.getContext('2d')?.clearRect(0,0,600,200);setDirty(false);setError('');}}>Limpiar trazo</button>
+        {value&&<button type="button" className="btn ghost small" onClick={()=>{cancelUpload();onChange('');}}>Quitar firma registrada</button>}
       </div>
       <label className="field"><span>Cargar {label.toLowerCase()} (PNG)</span><input id={id} type="file" required={required&&!value} accept="image/png" onChange={e=>{void upload(e.currentTarget.files?.[0]);e.currentTarget.value='';}}/></label>
       {dirty&&<small>El trazo aún no está incorporado. Pulsa «Usar este trazo» antes de guardar la ficha.</small>}
@@ -95,9 +103,9 @@ function SignatureField({id,label,value,disabled,required,onChange}:{id:string;l
   </div>;
 }
 
-function InputField({field,prefix,data,disabled,onChange}:{
+function InputField({field,prefix,data,disabled,onChange,onPreparing}:{
   field:IntakeField;prefix:string;data:GeneralIntake|ConfidentialIntake;disabled:boolean;
-  onChange:(changes:{[key:string]:string;},exception?:IntakeException)=>void;
+  onChange:(changes:{[key:string]:string;},exception?:IntakeException)=>void;onPreparing?:SignatureProgress;
 }) {
   const id=`${prefix}-${field.key}`, value=typeof data[field.key]==='string'?data[field.key] as string:'';
   const exception=data.exceptions?.[field.key];
@@ -105,7 +113,7 @@ function InputField({field,prefix,data,disabled,onChange}:{
   const content=(excepted:boolean)=>{
     const required=!disabled&&!excepted&&!field.legacy;
     if(excepted)return <span className="field">{field.label}</span>;
-    if(field.type==='signature')return <SignatureField id={id} label={field.label} value={value} disabled={disabled} required={required} onChange={update}/>;
+    if(field.type==='signature')return <SignatureField id={id} label={field.label} value={value} disabled={disabled} required={required} onChange={update} onPreparing={onPreparing}/>;
     return <label className="field" htmlFor={id}>
       <span>{field.label}</span>
       {field.options?<select id={id} value={value} required={required} disabled={disabled} onChange={e=>update(e.target.value)}>{field.options.map(option=><option key={option} value={option}>{option||'Selecciona una opción'}</option>)}</select>:
@@ -128,7 +136,7 @@ export function withException<T extends GeneralIntake|ConfidentialIntake>(data:T
   return {...data,exceptions};
 }
 
-type DocumentProps = {general:GeneralIntake;confidential:ConfidentialIntake|null;canEditGeneral:boolean;canReadConfidential:boolean;canEditConfidential:boolean;busy:boolean;onGeneralChange:Dispatch<SetStateAction<GeneralIntake>>;onConfidentialChange:(value:ConfidentialIntake)=>void;onReuse?:(section:string)=>void};
+type DocumentProps = {general:GeneralIntake;confidential:ConfidentialIntake|null;canEditGeneral:boolean;canReadConfidential:boolean;canEditConfidential:boolean;busy:boolean;onGeneralChange:Dispatch<SetStateAction<GeneralIntake>>;onConfidentialChange:(value:ConfidentialIntake)=>void;onReuse?:(section:string)=>void;onSignaturePreparing?:SignatureProgress};
 const emptyContact:FamilyContact={relationship:'',name:'',phone:'',age:'',email:'',occupation:''};
 const contactLabels={relationship:'Parentesco',...familyFields};
 
@@ -173,9 +181,9 @@ function FamilyFields({general,disabled,onChange}:{general:GeneralIntake;disable
   </details>;
 }
 
-export function IntakeDocument({general,confidential,canEditGeneral,canReadConfidential,canEditConfidential,busy,onGeneralChange,onConfidentialChange,onReuse}:DocumentProps) {
+export function IntakeDocument({general,confidential,canEditGeneral,canReadConfidential,canEditConfidential,busy,onGeneralChange,onConfidentialChange,onReuse,onSignaturePreparing}:DocumentProps) {
   const disabled=!canEditGeneral||busy, privateData=confidential||{};
-  const generalControl=(field:IntakeField)=><InputField key={field.key} field={field} prefix="general" data={general} disabled={disabled}
+  const generalControl=(field:IntakeField)=><InputField key={field.key} field={field} prefix="general" data={general} disabled={disabled} onPreparing={onSignaturePreparing}
     onChange={(changes,reason)=>onGeneralChange(current=>{
       let next=withException({...current,...changes},field.key,reason);
       for(const dependent of intakeGroups.flatMap(group=>group.fields).filter(item=>item.whenOther===field.key)) {

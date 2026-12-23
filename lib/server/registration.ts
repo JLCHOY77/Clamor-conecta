@@ -3,7 +3,7 @@ import {MAX_PHOTO_INPUT} from './photo-processing';
 import {boundedForm,preparePhoto,storePhoto} from './files';
 import {activeIntakeBranch,prepareIntake,storeIntake,lockIntakePerson} from './intakes';
 import {personIntakeFields} from '../intake-fields';
-import {db,first,stmt,writer,fail,auditStmt,text,norm,cedNorm,now,uid,validDate,dateInZone,config,age,type AppUser,type Row} from './core';
+import {db,stmt,writer,admin,fail,auditStmt,text,norm,cedNorm,now,uid,validDate,dateInZone,config,age,type AppUser,type Row} from './core';
 
 export async function registerMultipart(req:Request,u:AppUser) {
     writer(u);
@@ -49,18 +49,27 @@ export async function saveRegistration(u:AppUser,p:Row,file:File|null=null) {
             age_declared_at = old && old.declared_age === declared_age && !old.birth_date ? old.age_declared_at : t;
         }
         const proposed={occupation,birth_date};
-        for (const field of ['occupation','birth_date'] as const) {
-            if (!old?.[field] || proposed[field] || !prepared.general.exceptions?.[field]) continue;
-            const dependent=await first(`SELECT 1 FROM intakes WHERE person_id=? AND branch_id<>? AND NOT COALESCE((
-                jsonb_extract_path_text(general_json::jsonb,'exceptions',?,'kind') IN ('No aplica','No dispone')
-                AND btrim(jsonb_extract_path_text(general_json::jsonb,'exceptions',?,'reason'))<>''
-            ),false) LIMIT 1`,[id,prepared.branch_id,field,field]);
-            if(dependent)fail(409,personIntakeFields[field]+': conserva o corrige este dato compartido.');
-        }
+        const removed=(['occupation','birth_date'] as const).filter(field=>old?.[field]&&!proposed[field]);
+        if (removed.length || p.confirm_shared_correction===true) admin(u);
+        if (removed.length && p.confirm_shared_correction!==true) fail(409,'Confirma la corrección de todas las fichas del expediente.');
+        const corrections=removed.map(field=>{
+            const exception=prepared.general.exceptions?.[field];
+            if (!exception) fail(400,personIntakeFields[field]+': indica el motivo de la corrección.');
+            return {field,exception};
+        });
         const fields = { first_name, last_name, cedula, normalized_cedula: normalized, search_text: norm(first_name + ' ' + last_name + ' ' + cedula + ' ' + occupation), birth_date, declared_age, age_declared_at, occupation, notes, updated_at: t };
         const sql = old ? 'UPDATE people SET ' + Object.keys(fields).map(k => k + '=?').join(',') + ' WHERE id=?' : 'INSERT INTO people(' + ['id', ...Object.keys(fields), 'created_at'].join(',') + ') VALUES(' + ['id', ...Object.keys(fields), 'created_at'].map(() => '?').join(',') + ')';
         await db().batch([stmt(sql, old ? [...Object.values(fields), id] : [id, ...Object.values(fields), t]), auditStmt(u, old ? 'person.update' : 'person.create', 'people', id, old, { ...old, id, ...fields })]);
         await storeIntake(u,id,prepared,{birth_date,occupation,photo:photo||old?.photo_key});
+        for (const {field,exception} of corrections) {
+            await stmt(`UPDATE intakes SET general_json=jsonb_set(general_json::jsonb,'{exceptions}',
+                COALESCE(general_json::jsonb->'exceptions','{}'::jsonb)||jsonb_build_object(?::text,?::jsonb))::text, updated_at=?
+                WHERE person_id=? AND branch_id<>? AND NOT COALESCE((
+                jsonb_extract_path_text(general_json::jsonb,'exceptions',?,'kind') IN ('No aplica','No dispone')
+                AND btrim(jsonb_extract_path_text(general_json::jsonb,'exceptions',?,'reason'))<>''
+            ),false)`,[field,JSON.stringify(exception),t,id,prepared.branch_id,field,field]).run();
+        }
+        if (removed.length) await auditStmt(u,'person.shared_correction','people',id,null,{fields:removed}).run();
         if (photo) await storePhoto(u,id,old?.photo_key||null,photo);
         return {ok:true,id};
     });

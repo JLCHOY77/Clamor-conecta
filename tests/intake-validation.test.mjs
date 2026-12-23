@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import {validateGeneral,validateConfidential,requireGeneral,requireConfidential} from '../lib/intake-validation.ts';
 import {generalFields,privateFields,familyRoles,exception,completeGeneral,completeConfidential} from './helpers/registration.mjs';
 test('general preserves allowed PDF fields and repeatable family contacts',async()=>{
@@ -8,6 +9,13 @@ test('general preserves allowed PDF fields and repeatable family contacts',async
 });
 test('rejects unknown/confidential injected into general, bad dates and signatures',async()=>{
  for(const value of [{hiv_other:'private'},{role:'admin'},{admission_date:'2026-02-31'},{family_contacts:Array.from({length:16},()=>({}))},{participant_signature:'data:image/svg+xml,<svg/>'},{email:'invalid'},{family_contacts:[{age:'-1'}]}])await assert.rejects(validateGeneral(value),e=>e.status===400);
+});
+test('variaciones de opacidad del blanco no cuentan como trazo',async()=>{
+ const pixels=Buffer.from([255,255,255,255,255,255,255,128]);
+ const png=await sharp(pixels,{raw:{width:2,height:1,channels:4}}).png().toBuffer();
+ const input={participant_signature:'data:image/png;base64,'+png.toString('base64')};
+ assert.ok((await validateGeneral(input)).participant_signature);
+ await assert.rejects(validateGeneral(input,{requireSignatureContent:true}),/firma.*contenido/i);
 });
 test('confidential keys and limits are explicit; no type coercion',()=>{
  assert.equal(validateConfidential({medical_allergies:' Penicilina '}).medical_allergies,'Penicilina');

@@ -46,11 +46,7 @@ export async function validateGeneral(value:unknown,{requireSignatureContent=fal
    try{
     const img=sharp(bytes,{limitInputPixels:960000,animated:false});const meta=await img.metadata();
     if(meta.format!=='png'||!meta.width||!meta.height||meta.width>1600||meta.height>600||(meta.pages||1)!==1)invalid('Dimensiones de firma inválidas.');
-    if(requireSignatureContent){
-     // Compare the pixels visible on a white page, including transparency.
-     const pixels=await img.clone().flatten({background:'#fff'}).toColourspace('srgb').removeAlpha().raw().toBuffer();
-     hasContent=pixels.some((pixel,index)=>pixel!==pixels[index%3]);
-    }
+    if(requireSignatureContent)hasContent=await signatureHasContent(img.clone());
     const clean=await img.png().toBuffer();if(clean.length>61440)invalid('La firma supera 60 KB.');
     v='data:image/png;base64,'+clean.toString('base64');
    }catch{invalid('Imagen de firma inválida.');}
@@ -60,6 +56,24 @@ export async function validateGeneral(value:unknown,{requireSignatureContent=fal
  }
  return out;
 }
+async function signatureHasContent(image:ReturnType<typeof sharp>):Promise<boolean>{
+ const {data,info:{width,height}}=await image.toColourspace('srgb').ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ const overWhite=(channel:number,alpha:number)=>255-Math.round((255-channel)*alpha/255);
+ let color:number|undefined,visible=0,left=width,right=0,top=height,bottom=0;
+ for(let offset=0;offset<data.length;offset+=4){
+  const alpha=data[offset+3];
+  if(!alpha)continue;
+  const current=(overWhite(data[offset],alpha)<<16)|(overWhite(data[offset+1],alpha)<<8)|overWhite(data[offset+2],alpha);
+  if(color!==undefined&&current!==color)return true;
+  color=current;
+  const pixel=offset/4,x=pixel%width,y=Math.floor(pixel/width);
+  left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+  visible++;
+ }
+ // A uniformly colored rectangle remains blank even with transparent padding.
+ return visible>0&&color!==0xffffff&&visible<(right-left+1)*(bottom-top+1);
+}
+
 export function validateConfidential(value:unknown):ConfidentialIntake{
  const source=object(value),fields=new Map(confidentialFields.map(f=>[f.key,f.label]));
  const out:ConfidentialIntake={};
