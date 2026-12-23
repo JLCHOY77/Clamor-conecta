@@ -39,3 +39,6 @@ Las páginas renderizadas del PDF normal7p, largo8p y general6p no cambian visua
 L71-L75 confirmados independientemente:1defecto de encabezado y4brechas de regresión;0blockers. Encabezado con separadores: RED texto fuera del papel, GREEN11/11 y PDF7páginas visible con nombre completo. Inspección visual de primera página y extracción de identidad/número de ficha pasan. Aserciones de espacio manuscrito, atribución familiar, separadores y selección de ambas sucursales reforzadas. Clarify conserva criterios, amplía evidencia y registra Q3 como supuesto review-after. Solo resta ronda3 sobre este delta, sin reabrir alcance.
 
 Verificación final de fuente:183/183,0omitidas; tipos/build/diff correctos. Las cuatro variantes incorrectas nuevas fallan causalmente y original pasa. L71-L75fixed en ledger. Archivos de fuentes/logo incluidos en compute. Pendiente ronda3; cero bloqueos en cola.
+
+## Cierre de T1
+Ronda3terminada, fuente1166686;0blockers,1should-fix de regresión y1nit local confirmados. L76/L77intentional con seguimientos en review; requisitos íntegros, prueba visual/geometría de la versión pasan. APPROVE WITH NITS del cierre, informes de cada lente conservados.183/183, tipos/build correctos. Publicar misma PR1/previewOhio conforme a autorización; FREE/ACTIVE comprobado y punto anterior q22n7ebm5vSUCCEEDED.
