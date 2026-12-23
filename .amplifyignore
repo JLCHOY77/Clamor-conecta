@@ -18,6 +18,8 @@ ENTREGA/
 outputs/
 work/
 .openai/
+# Configuración histórica de Cloudflare/Vite, ajena al build de Next.js.
+vite.config.ts
 # Dependencias y resultados se reconstruyen en Amplify para Linux.
 node_modules/
 .next/

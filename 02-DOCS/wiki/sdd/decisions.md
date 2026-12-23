@@ -21,3 +21,6 @@
 
 ## 23-12-2026 — cierre de revisión Amplify
 APPROVE WITH NITS; L31 aparcado como mejora de concurrencia sin fuga de datos. No se abre cuarta ronda ni se cambia código para un nit. Evidencia104tests/typecheck/build se reutiliza tras cotejar68hashes. Fuente para publicación se reconstruirá en AWS Linux y excluirá herramientas/credenciales locales mediante .amplifyignore. Publicación y backend de vista previa aún no ejecutados.
+
+## 2026-12-23 — corrección del paquete Amplify (amplify-ingresos)
+Despliegue autorizado expresamente; fuente86390b3 publicada en PR1. AWS aplicó las dos migraciones y falló al compilar: `vite.config.ts(3,27): TS2307 Cannot find module './.openai/hosting.json'`. El paquete excluía la configuración privada del alojamiento anterior, pero conservaba la configuración de Vite que la importaba. Se excluye también `vite.config.ts` del paquete Amplify; el código Next.js y los permisos no cambian. En una copia con las exclusiones de despliegue, compilación Next y TypeScript pasan sin `.openai`; la copia local con dependencias enlazadas no sirve como prueba del empaquetador, que rechaza enlaces fuera del repositorio. La confirmación integral corresponde al siguiente build Linux de AWS. No se desactiva ninguna validación TypeScript.
