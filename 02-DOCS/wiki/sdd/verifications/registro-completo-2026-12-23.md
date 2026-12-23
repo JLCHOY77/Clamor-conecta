@@ -20,4 +20,4 @@ Corrección solicitada de ficha PDF completa, obligatoriedad con excepciones jus
 - La comprobación AWS usará cuentas, sucursales y expedientes ficticios propios. Su limpieza conserva la auditoría inmutable; no desactiva triggers ni borra historia de acciones.
 
 ## Pendiente
-PanelR1:7should-fix confirmados y corregidos. PanelR2:5grupos confirmados y corregidos. Suite final167/167,0 omitidas en `/private/tmp/clamor-reg-r3-alpha-serial.log`, tipos/build finales aprobados. Pendiente revisiónR3 del delta, despliegue de fuente en preview y comprobación AWS con fixtures eliminados. Esta evidencia local aún no acredita la versión publicada.
+PanelR1:7should-fix confirmados y corregidos. PanelR2:5grupos confirmados y corregidos. Suite final167/167,0 omitidas en `/private/tmp/clamor-reg-r3-alpha-serial.log`, tipos/build finales aprobados. PanelR3 detectó L60 bloqueante, confirmado independientemente, pese a suite verde: confirmación desactualizada puede borrar un dato compartido nuevo. Publicación detenida y recuperación pendiente de autorización explícita. No se hizo push ni despliegue ni se ejecutó smoke AWS. Esta evidencia local no acredita una versión publicada.

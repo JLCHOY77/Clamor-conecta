@@ -1,4 +1,17 @@
 TRABAJO ACTUAL — REGISTRO COMPLETO Y VISIBILIDAD
+PUBLICACIÓN DETENIDA — última revisión a165fa3,167 pruebas aprobadas pero L60 bloqueante.
+Tres rondas ordinarias agotadas. Dos ediciones simultáneas pueden ampliar el alcance
+de una confirmación compartida y borrar un dato recién guardado. Verificador confirmó.
+L60 está parked; NO desplegar ni iniciar recuperación sin autorización explícita.
+Pregunta de autorización enviada al propietario; todavía sin respuesta registrada.
+Propuesta concreta:02-DOCS/wiki/sdd/plans/registro-completo-recuperacion.md.
+No hubo push ni despliegue de esta corrección. Preview sigue en la versión anterior.
+Smoke AWS preparado y NO ejecutado: .local-tools/registration-preview-smoke.mjs.
+La recuperación autorizable consiste en vincular confirmación a campos/valores vistos,
+rechazar estado obsoleto sin escrituras y realizar una única validación independiente.
+L61-L64 confirmados no bloqueantes: cobertura del plazo, detalle tardío al paginar,
+envío de casilla de confirmación y papel uniforme con borde parcial. Ver revisión.
+
 El propietario ya entró, inicializó y creó una persona real. No cambiar contraseñas.
 Corrección autorizada: registro/edición con todos los campos del PDF obligatorios,
 excepción justificada si el dato no existe y sucursal explícitamente obligatoria.
