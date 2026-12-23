@@ -19,5 +19,8 @@ Corrección solicitada de ficha PDF completa, obligatoriedad con excepciones jus
 - Navegador del propietario no disponible por el conector. No se extrajeron sesiones ni contraseñas. La prueba UI usa navegador aislado con fixtures locales.
 - La comprobación AWS usará cuentas, sucursales y expedientes ficticios propios. Su limpieza conserva la auditoría inmutable; no desactiva triggers ni borra historia de acciones.
 
-## Pendiente
+## Estado previo a recuperación
 PanelR1:7should-fix confirmados y corregidos. PanelR2:5grupos confirmados y corregidos. Suite final167/167,0 omitidas en `/private/tmp/clamor-reg-r3-alpha-serial.log`, tipos/build finales aprobados. PanelR3 detectó L60 bloqueante, confirmado independientemente, pese a suite verde: confirmación desactualizada puede borrar un dato compartido nuevo. Propietario autorizó expresamente una recuperación acotada y validación independiente; registrada con `review ledger recover`, en curso. Publicación sigue detenida hasta resultado aprobado. No se hizo push ni despliegue ni se ejecutó smoke AWS. Esta evidencia local no acredita una versión publicada.
+
+## Recuperación local aprobada
+Fuente dffd9ab15a24ac97374deff9a68e50b4e03956eb.168/168 con0 omitidas; tipos/build/diffcheck aprobados. Tres lentes independientes ejecutaron cada una la suite completa y concluyeron0 hallazgos. L60 cerrado mediante `recovery-result passed`; envío real de casilla también resuelve L63. Informes en `../reviews/registro-completo-recuperacion/`. Ninguna comprobación local se presenta como prueba de la versión en AWS. Publicación y recorrido remoto pendientes.

@@ -1,28 +1,16 @@
 TRABAJO ACTUAL — REGISTRO COMPLETO Y VISIBILIDAD
-PUBLICACIÓN DETENIDA — última revisión a165fa3,167 pruebas aprobadas pero L60 bloqueante.
-Tres rondas ordinarias agotadas. Dos ediciones simultáneas pueden ampliar el alcance
-de una confirmación compartida y borrar un dato recién guardado. Verificador confirmó.
-L60 está parked; NO desplegar hasta que la recuperación pase revisión independiente.
-Autorización recibida: «Sí, corregir y verificar antes de publicar (recomendado)».
-Registrar y ejecutar una única recuperación excepcional, sin cuarta ronda ordinaria.
-Propuesta concreta:02-DOCS/wiki/sdd/plans/registro-completo-recuperacion.md.
-No hubo push ni despliegue de esta corrección. Preview sigue en la versión anterior.
-Smoke AWS preparado y NO ejecutado: .local-tools/registration-preview-smoke.mjs.
-La recuperación autorizable consiste en vincular confirmación a campos/valores vistos,
-rechazar estado obsoleto sin escrituras y realizar una única validación independiente.
-L61-L64 confirmados no bloqueantes: cobertura del plazo, detalle tardío al paginar,
-envío de casilla de confirmación y papel uniforme con borde parcial. Ver revisión.
-
-El propietario ya entró, inicializó y creó una persona real. No cambiar contraseñas.
-Corrección autorizada: registro/edición con todos los campos del PDF obligatorios,
-excepción justificada si el dato no existe y sucursal explícitamente obligatoria.
-Además conectar contador Personas registradas y corregir filtro que oculta sin visita.
-Base0884562; spec/plan/progress:02-DOCS/wiki/sdd/*/registro-completo.md.
-DB solo lectura confirmó1persona,1sinvisitas,0fichas,0visitasabiertas.
-No borrar ni completar automáticamente el expediente real. Desarrollo en migracion-amplify.
-Implementador complete_registration_implementation posee código/tests; raíz docs/cloud.
-CUA no pudo acceder al navegador del propietario. UI local aislada y prueba AWS separadas.
-No reabrir las rondas anteriores de contraseña/alias. Nueva tarea registro-completo/T1.
+RECUPERACIÓN VALIDADA — fuente dffd9ab15a24ac97374deff9a68e50b4e03956eb.
+168/168, tipos/build y tres revisores independientes verdes. L60 y L63 fixed.
+Usuario autorizó corregir, verificar y publicar; no volver a pedir aprobación.
+Q5 cerrada. Sin cuarta ronda ordinaria. L61/L62/L64 son seguimientos no bloqueantes.
+Siguiente: push migracion-amplify/PR1 y deploy de fuente previewOhio autorizados;
+comprobar AWS con .local-tools/registration-preview-smoke.mjs (todavía NO ejecutado).
+No main, producción, plan de pago ni cambiar contraseña. Preservar expediente real.
+Registro/edición con ficha PDF completa, campos obligatorios o excepción justificada,
+sucursal explícita obligatoria, tarjeta operable y Personas visible sin visita.
+Evidencia:02-DOCS/wiki/sdd/verifications/registro-completo-2026-12-23.md.
+Revisiones:02-DOCS/wiki/sdd/reviews/registro-completo.md.
+La vista previa aún sirve la versión anterior hasta confirmar despliegueSUCCEEDED.
 
 --- Registro de la publicación anterior (estado histórico) ---
 CLAMOR CONECTA — ESTADO 23-12-2026

@@ -1,6 +1,6 @@
 # Propuesta de recuperación acotada — L60
 
-Estado: autorización explícita recibida el23-12-2026. El propietario respondió «Sí, corregir y verificar antes de publicar (recomendado)» a la propuesta de corregir el riesgo de dos ventanas, comprobar datos confirmados y rechazar cambios desactualizados, con una revisión independiente adicional. No se ha modificado código de recuperación al registrar esta decisión ni publicado la candidata. Tarea original `registro-completo/T1`, fuente revisada `a165fa3c774d530af5b22755195f6d94eeee3fcb`. Una única recuperación excepcional, sin cuarta ronda ordinaria.
+Estado: recuperación validada independientemente en dffd9ab; autorización explícita recibida el23-12-2026. El propietario respondió «Sí, corregir y verificar antes de publicar (recomendado)» a la propuesta de corregir el riesgo de dos ventanas, comprobar datos confirmados y rechazar cambios desactualizados, con una revisión independiente adicional. No se ha modificado código de recuperación al registrar esta decisión ni publicado la candidata. Tarea original `registro-completo/T1`, fuente revisada `a165fa3c774d530af5b22755195f6d94eeee3fcb`. Una única recuperación excepcional, sin cuarta ronda ordinaria.
 
 ## Problema comprobado
 Una ventana abrió el expediente con ocupación conocida y nacimiento desconocido. Otra ventana guardó la fecha de nacimiento. La primera confirmó solo retirar la ocupación; el booleano genérico autorizó también borrar la fecha nueva y propagar un motivo anterior. Reproducción local del revisor y traza independiente CONFIRMED; L60 es bloqueante por pérdida persistente sin confirmación del alcance real.
@@ -18,3 +18,6 @@ Simular ambas ediciones con fixtures locales: guardar fecha nueva desdeB; enviar
 
 ## Publicación
 Solo tras resultado de recuperación aprobado y sin bloqueos: actualizar GitHub y desplegar fuente en previewOhio. Comprobar AWS con fixtures propios eliminables; conservar auditoría inmutable y todos los registros reales. No producción ni merge a main.
+
+## Resultado
+Recuperación única aprobada:168/168 por cada una de las tres lentes,0 hallazgos nuevos. L60 fixed por el ledger, L63 fixed por prueba real de formulario. Delta funcional83 líneas en3 archivos, menor que150. Informes y límites en `../reviews/registro-completo.md`.
