@@ -1,4 +1,4 @@
-# Versión preparada para vista previa
+# Vista previa publicada
 
 Clamor Conecta: ficha del PDF, permisos confidenciales por sucursal, fotos privadas PostgreSQL y respaldo/restauración manual. Región Ohio us-east-2; horario America/Panama.
 
@@ -21,3 +21,15 @@ Consultar una foto mientras se confirma la primera ficha de la persona puede req
 
 ## Autorización
 El 2026-12-23 el usuario respondió «autorizado» a la publicación en GitHub y al despliegue de vista previa en Amplify, Ohio, sin cambiar el plan ni publicar producción. Aprobación final humana de la versión revisada, riesgo2 (acceso y base de datos).
+
+## Resultado — 2026-12-23
+- [x] Commits86390b3 y a963d6f publicados en [PR1](https://github.com/JLCHOY77/Clamor-conecta/pull/1), rama migracion-amplify. Sin fusionar a main.
+- [x] Backend creado en Ohio. Migraciones20261223000000_clamor y20261223010000_restore_uploads aplicadas.
+- [x] Despliegue de fuente `njs8qpmfvq` SUCCEEDED: [vista previa](https://preview-huw3--clamor-conecta.amplify.app). Construcción Linux y despliegue aprobados por AWS.
+- [x] Correo propietario configurado y cuenta creada sin verificar artificialmente. AWS aceptó ambos envíos de correo; no equivale a confirmar recepción.
+- [x] Comprobación real de sesión, PostgreSQL, RLS, bloqueo de registro público, restricción del propietario y revocación al salir. Cuenta ficticia eliminada.
+- [x] Preview sin logs de acceso antes y después de los enlaces. AWS FREE/ACTIVE; producción sin despliegue activo.
+- [ ] Propietario confirma correo, establece contraseña e inicializa el sistema.
+- [ ] Tras inicializar: recorrido en AWS de permisos positivos por sucursal, ficha, fotografía, reportes y restauración. Hasta entonces su prueba integral es local.
+
+El primer despliegue `tjy3kair2u` aplicó migraciones pero falló por Vite importando un archivo histórico excluido. Se excluyó también Vite del paquete, manteniendo TypeScript activo. La segunda construcción pasó. Evidencia detallada en [verificación de vista previa](../verifications/preview-amplify-2026-12-23.md). No está configurado el despliegue automático desde GitHub.

@@ -1,5 +1,9 @@
 # Progreso Amplify
 Implementación autorizada por el usuario. Rama migracion-amplify. Spec/plan consolidados, sin descartar trabajo previo.
+
+## Estado vigente — 23-12-2026
+Publicación autorizada y ejecutada. [PR1](https://github.com/JLCHOY77/Clamor-conecta/pull/1) abierta; [vista previa](https://preview-huw3--clamor-conecta.amplify.app) publicada mediante Amplify en Ohio, despliegue njs8qpmfvq SUCCEEDED. Backend PostgreSQL y dos migraciones activos. Comprobaciones reales de sesión, base, restricciones y cierre de sesión aprobadas; prueba ficticia eliminada. Cuenta propietaria creada y enlaces solicitados. Falta confirmación de correo, contraseña e inicialización por el propietario; después se completa el recorrido funcional en AWS. FREE/ACTIVE, producción sin despliegue y sin cambio de plan. La integración GitHub automática no está conectada. Ver [evidencia](../verifications/preview-amplify-2026-12-23.md). Los apartados siguientes conservan la cronología anterior.
+
 ## Decision queue
 - [review-after; bloquea solo automatización externa] Q1 — Elegir destino externo de copias automáticas antes de habilitar automatización; descarga y restauración manual implementables, T3.
 - [review-after] Q2 — Capturar firmas gráficas sin afirmar certificación legal; campos opcionales del PDF, T4.

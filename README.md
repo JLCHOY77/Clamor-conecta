@@ -2,11 +2,13 @@
 
 Aplicación web en español para expedientes con fotografía, fichas de ingreso y visitas por sucursal. Cada cédula tiene un expediente único. Cada visita conserva su ingreso y salida.
 
-## Estado del proyecto — 22 de diciembre de 2026
+## Estado del proyecto — 23 de diciembre de 2026
 
-El código está migrado a **Next.js, AWS Amplify Gen 3, PostgreSQL17 y acceso propio mediante Better Auth**, integrado con el SDK de Amplify. Las pruebas locales usan PostgreSQL real temporal. **Esto no acredita un despliegue ni una sesión real en AWS.**
+La [vista previa de Clamor Conecta](https://preview-huw3--clamor-conecta.amplify.app) está publicada en **AWS Amplify Gen 3**, con **Next.js, PostgreSQL17 y Better Auth** mediante el SDK oficial. AWS construyó el código para Linux y aplicó las dos migraciones. Se comprobaron el inicio y cierre de sesión reales, la conexión PostgreSQL y el rechazo de acceso sin autorización.
 
-La región aprobada es **Ohio (`us-east-2`)** y la zona horaria funcional sigue siendo **`America/Panama`**. La aplicación AWS `clamor-conecta`, etiquetada **Clamor Conecta**, tiene entornos de vista previa y producción preparados, pero todavía falta provisionar y verificar el backend, configurar el correo y conectar/publicar el repositorio `JLCHOY77/Clamor-conecta`.
+Región **Ohio (`us-east-2`)**; horario **`America/Panama`**. El código está publicado en [la revisión1 de GitHub](https://github.com/JLCHOY77/Clamor-conecta/pull/1). Este despliegue se envió desde fuente mediante la CLI de Amplify; la integración de despliegue automático desde GitHub no está conectada. Producción no tiene despliegue activo y la cuenta AWS conserva FREE/ACTIVE.
+
+La cuenta propietaria está creada. AWS aceptó enviar los enlaces de verificación y establecimiento de contraseña. Falta que el propietario confirme su correo, entre e inicialice el sistema. Las pruebas de fotos, fichas y restauración aprobaron localmente; su recorrido completo en AWS sigue pendiente de esa inicialización. Consulta la [evidencia de vista previa](02-DOCS/wiki/sdd/verifications/preview-amplify-2026-12-23.md).
 
 Consulta la [especificación aprobada](02-DOCS/wiki/sdd/specs/amplify-ingresos.md), el [plan de implementación](02-DOCS/wiki/sdd/plans/amplify-ingresos.md) y el [registro de migración](02-DOCS/wiki/ftd/migracion-amplify.md). Los archivos históricos de D1/R2/Sites no son el procedimiento de ejecución ni publicación actual.
 
@@ -124,7 +126,7 @@ Las pruebas PostgreSQL necesitan poder abrir puertos locales. `npm run build` co
 
 `amplify.jsonc` configura la instalación, compilación del adaptador y autenticación sin registro público. El backend administrado usa el conector de Amplify y el rol del servidor; no configures `CLAMOR_DATABASE_URL` en AWS. Define el propietario en variables del servidor y configura las URLs, claves publicables, correo y destinos de recuperación autorizados.
 
-La publicación deberá verificar primero un entorno de vista previa: migraciones, sesión real, inicialización restringida, permisos, fotos, fichas, reportes y restauración. La conexión con GitHub y el despliegue cloud permanecen pendientes. Los resultados locales no deben presentarse como aceptación en AWS. No reutilices el procedimiento histórico de Sites/D1/R2 para publicar esta versión.
+La vista previa aprobó migraciones, construcción Linux, sesión real y rechazo de acceso no autorizado. Tras inicializar el propietario, quedan las comprobaciones completas de permisos por sucursal, fotos, fichas, reportes y restauración en AWS. `.amplifyignore` excluye credenciales, documentos, respaldos y la configuración histórica de Vite. La integración automática de GitHub y producción siguen pendientes; no reutilices el procedimiento histórico de Sites/D1/R2.
 
 ## Seguridad operativa
 
@@ -153,7 +155,7 @@ Nombre: **Clamor Conecta**. Logo original proporcionado por Clamor en el Barrio 
 
 La página de acceso usa `Referrer-Policy: no-referrer` y retira el token de recuperación de la dirección visible. El proveedor añade ese token a la consulta del enlace, por lo que los registros de acceso del alojamiento deben permanecer desactivados. La auditoría funcional de la aplicación continúa en PostgreSQL.
 
-En la configuración autorizada del entorno, este comando desactiva la entrega de registros HTTP a CloudWatch y S3. Sustituye `production` por `preview` cuando corresponda y verifica después la configuración; este paso todavía no se ha ejecutado desde esta implementación.
+En la configuración autorizada del entorno, este comando desactiva la entrega de registros HTTP a CloudWatch y S3. Preview ya se comprobó sin entrega de logs de acceso antes de solicitar enlaces reales. Producción conserva el valor predeterminado de CloudWatch5% y necesita esta corrección antes de habilitar acceso real; todavía no se ha modificado ni publicado producción.
 
 ```sh
 bash 01-TOOLS/AWS/aws.sh amplifygen3 logs edit --env production --access-log-cwl-sampling-rate 0 --access-log-s3-sampling-rate 0

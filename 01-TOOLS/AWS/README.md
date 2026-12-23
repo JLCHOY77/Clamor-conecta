@@ -25,6 +25,6 @@ Antes de cualquier escritura, ejecutar la consulta de identidad y comprobar que 
 - Región de proyectos: https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html
 
 ## Estado
-AWS CLI 2.44.7 instalado. Inicio de sesión temporal aprobado y completado el 2026-12-22. STS confirmó la cuenta `451475820770`; la primera consulta de Amplify en Ohio devolvió una lista vacía. La sesión caduca y puede requerir renovar el login. Esto no constituye un despliegue ni crea una base de datos.
+AWS CLI 2.44.7 instalado. Inicio de sesión temporal aprobado el 2026-12-22; STS volvió a confirmar la cuenta `451475820770` el 2026-12-23. La sesión caduca y puede requerir renovar el login.
 
-Aplicación creada tras aprobación explícita: `clamor-conecta`, etiqueta `Name=Clamor Conecta`. Ohio, cuenta `451475820770`. Los entornos `preview` y `production` tienen roles `SCOPED`. Verificados por API: backend inexistente y cero despliegues. La configuración generada `amplify.jsonc` no está lista para publicar el código Vinext/Cloudflare. El plan activo de esta cuenta debe comprobarse antes del primer despliegue; no se contrató ni cambió a un plan de pago.
+Tras aprobación explícita del 2026-12-23: backend PostgreSQL creado y vista previa publicada desde fuente, aplicación `clamor-conecta`, Ohio. Despliegue `njs8qpmfvq` SUCCEEDED; https://preview-huw3--clamor-conecta.amplify.app. `amplify.jsonc` configura ahora Next.js y el adaptador oficial. Cuenta AWS FREE/ACTIVE, sin cambio de plan. Producción no tiene despliegue activo. Preview no entrega logs de acceso; producción conserva CloudWatch5% predeterminado y exige corregirlo antes de habilitar recuperación real. Evidencia en `02-DOCS/wiki/sdd/verifications/preview-amplify-2026-12-23.md`.
