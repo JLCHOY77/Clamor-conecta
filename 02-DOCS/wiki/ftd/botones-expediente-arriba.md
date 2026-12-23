@@ -73,3 +73,27 @@ No se editaron archivos del proyecto. La comprobación de geometría y visibilid
 
 
 </details>
+
+## Cierre de revisión
+Fuente2b515dd8f31613503253d45cd458e613074dc795. Ronda2solo del delta de avisos,0hallazgos, panel de una lente registrado. CierreAPPROVE, L78fixed y0bloqueos. La revisión final fue estática: Chrome del revisor terminó conSIGABRTal iniciar y no se le atribuye medición de navegador. La raíz sí completó56/56, tipos/build y capturas/geometría con la misma fuente antes del commit. Sin cambios de aplicación posteriores a esta revisión.
+
+<details><summary>Informe independiente ronda2</summary>
+
+# Revisión de los avisos de exportación
+
+**Veredicto** Sin hallazgos de corrección en el delta revisado.
+
+Fuente `2b515dd8f31613503253d45cd458e613074dc795` sobre `d610d46ff9f54c418b16fc0d45cf1f1a46577be7`.
+
+## Lista examinada
+
+- AC2 y AC3. Revisé el único consumidor de `IntakeForm`, la importación de `createPortal` y las dos formas de montar los avisos. El destino del encabezado agrupa botones y mensajes dentro del mismo diálogo. Cuando se omite ese destino, se conservan ambos en la ficha.
+- AC3. Seguí los estados de ficha sin cargar, descarga en curso, descarga exitosa, fallo de descarga, ventana de impresión bloqueada y falta de permiso. Los mensajes de exportación conservan su texto y roles de accesibilidad. El cambio de persona o sucursal limpia el aviso de exportación y regresar al historial desmonta el formulario. Un error de carga de la ficha sigue en su sección.
+- AC3. Revisé los estilos de ausencia y presencia del aviso. El contenedor vacío se oculta. Con contenido, ocupa una línea completa debajo de los botones de la fila, incluido Registrar salida cuando está disponible. Es una comprobación por lectura de estilos.
+- AC4. Revisé las pruebas existentes que cubren la explicación de permiso, la descarga con permiso revocado y el retorno a una ficha con otra sucursal. `git diff --check` pasó entre las dos fuentes. Chrome local se cerró al iniciar la comprobación focalizada y no se pudo verificar la geometría en esta pasada.
+
+```json findings
+[]
+```
+
+</details>
