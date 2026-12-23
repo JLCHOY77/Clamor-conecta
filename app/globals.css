@@ -61,5 +61,8 @@ button.stat-card:hover{border-color:var(--teal)}
 .detail-actions>.btn{min-width:150px}
 .detail-action-row{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;max-width:100%}
 .button-row.detail-export-actions{display:contents}
-.detail-export-actions:empty{display:none}
+.detail-export-actions:empty,.detail-export-feedback:empty{display:none}
+.detail-export-feedback{order:1;flex-basis:100%;min-width:0}
+.detail-export-feedback .alert{margin:0}
+.detail-export-feedback p{margin:0}
 @media(max-width:1020px){.detail-actions{align-items:center}.detail-action-row{flex-basis:100%;justify-content:flex-start}}

@@ -268,8 +268,13 @@ export default function IntakeForm({person,branches,initialBranchId,canExport=fa
     <button type="button" className="btn secondary small" disabled={!canOutput} onClick={()=>void downloadPdf()}><Download size={15}/>Descargar ficha PDF</button>
     <button type="button" className="btn secondary small" disabled={!canOutput} onClick={printIntake}><Printer size={15}/>Imprimir ficha</button>
   </>;
+  const outputFeedback=<>
+    {!canExport&&<p className="permission-note">Solicita al administrador permiso para descargar o imprimir esta ficha.</p>}
+    {exporting&&<p role="status">Preparando ficha PDF…</p>}
+    {exportError&&<div className="alert error" role="alert">{exportError}</div>}
+  </>;
   return <section style={{padding:'0 24px 24px'}} aria-labelledby="intake-title">
-    {actionsContainer&&createPortal(outputActions,actionsContainer)}
+    {actionsContainer&&createPortal(<>{outputActions}<div className="detail-export-feedback">{outputFeedback}</div></>,actionsContainer)}
     <div className="panel-heading"><div><h3 id="intake-title"><FileText size={18}/> Ficha de ingreso</h3><p>{person.first_name} {person.last_name} · Cédula {person.cedula}</p></div><button type="button" className="btn ghost small" onClick={onBack}><ChevronLeft size={16}/>Volver al historial</button></div>
     <label className="field" htmlFor="intake-branch"><span>Sucursal de la ficha</span><select id="intake-branch" value={branchId} onChange={e=>setBranchId(e.target.value)}><option value="">Selecciona una sucursal</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
     {!branches.length&&<p className="text-muted">No tienes sucursales asignadas para consultar esta ficha.</p>}
@@ -277,10 +282,8 @@ export default function IntakeForm({person,branches,initialBranchId,canExport=fa
       {branchId&&<button type="button" className="btn ghost small" disabled={loading||exporting} onClick={()=>setReload(value=>value+1)}><RefreshCw size={15}/>Actualizar ficha</button>}
       {actionsContainer===undefined&&outputActions}
     </div>
-    {!canExport&&<p className="permission-note">Solicita al administrador permiso para descargar o imprimir esta ficha.</p>}
+    {actionsContainer===undefined&&outputFeedback}
     {record&&!record.id&&!loading&&<p className="text-muted">Esta sucursal aún no tiene una ficha guardada.</p>}
-    {exporting&&<p role="status">Preparando ficha PDF…</p>}
-    {exportError&&<div className="alert error" role="alert">{exportError}</div>}
     {loading&&<p role="status">Cargando ficha…</p>}
     {error&&<div className="alert error" role="alert">{error}</div>}
     {record&&!loading&&<IntakeDocument general={record.general} confidential={record.confidential} canEditGeneral={false} canReadConfidential={record.can_read_confidential} canEditConfidential={false} busy={false} onGeneralChange={()=>{}} onConfidentialChange={()=>{}}/>}
