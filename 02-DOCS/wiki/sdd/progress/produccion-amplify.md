@@ -5,14 +5,14 @@ Fecha: 2026-12-24. Base de preparación: 1e28f2744f7bec92a19b173bcb1c118d756a1c7
 - [x] Comprobación base: 183 pruebas, 183 pasan, 0 fallan; typecheck y build:amplify correctos.
 - [x] T2: dependencias corregidas, 183/183 pruebas, tipos y build correctos. Auditoría: 0 críticos; revisión independiente APPROVE, 0 hallazgos en ronda 1. Preview AWS 5hicp1k51v SUCCEEDED; lectura pública y conteos posteriores correctos. Lint global no aprobado, limitación documentada.
 - [x] T3: [procedimiento concreto de publicación y recuperación](../releases/produccion-amplify.md), sin ejecutarlo.
-- [ ] T4: despliegue productivo SUCCEEDED y backend READY; ajuste HTTP/WAF pendiente de autorización específica solicitada por revisión automática.
-- [ ] T5: cuenta propietaria y acceso autenticado comprobados; enlace para establecer contraseña privada pendiente del ajuste de registros. Elección de contraseña e ingreso personal del propietario no confirmados.
+- [x] T4: despliegue productivo SUCCEEDED y backend READY; ajuste HTTP/WAF autorizado específicamente, aplicado y leído de vuelta (DISABLED/0 en CloudWatch y S3).
+- [ ] T5: cuenta propietaria y acceso autenticado comprobados; solicitud del correo de contraseña aceptada por AWS. Pendiente confirmar recepción, elección de contraseña e ingreso personal del propietario.
 
 ## Decision queue
 - P1 resuelto 2026-12-24: el usuario respondió «si, aprobado» al estreno con cuatro sucursales, sin personas de prueba, JLCHOY77 y contraseña nueva privada, conservando preview y plan actual. Publicación e inicialización autorizadas; no implica permiso para cambiar a pago ni merge a main.
 - P2 review-after: producción limpia con cuatro sucursales; Apolo Creed se conserva en preview. Base: constitución sin ejemplos y solicitud de ejemplo explícita.
 - P3 review-after: usar dominio asignado por Amplify y respaldo manual. No hay destino de copia automática ni servicio pagado contratado.
-- P4 blocking: la revisión automática rechazó desactivar registros HTTP/WAF por reducción de monitoreo y falta de autorización específica. Se solicitó al usuario mediante pregunta asíncrona; no se reintentó ni se alteraron esos registros. Se mantiene pendiente el envío del enlace privado de contraseña.
+- P4 resuelto 2026-12-24: tras el rechazo inicial de la revisión automática, el usuario respondió «autorizado» a la pregunta específica sobre registros técnicos HTTP/firewall. El ajuste se ejecutó con esa autorización y se comprobó DISABLED/0 para ambos tipos y ambos destinos. No se cambió el firewall, la auditoría funcional ni los registros PostgreSQL.
 
 ## Evidencia inicial
 - `/private/tmp/clamor-production-checks.log`: suite base y compilación.
@@ -36,4 +36,9 @@ El proveedor de preview confirmó EmailVerified=true para el correo propietario 
 
 Conteos posteriores: producción 0 personas, 0 visitas, 4 sucursales, 1 usuario activo, 0 fichas. Preview conserva 1 persona, 1 visita, 4 sucursales, 1 usuario activo y 1 ficha. Login/logo productivos HTTP200, marca y no-referrer correctos.
 
-No reejecutar .local-tools/bootstrap-production-owner.mjs: la cuenta ya existe y la contraseña aleatoria de provisión no se conservó. El siguiente paso, después de resolver P4, es solicitar el enlace mediante .local-tools/send-production-password-link.mjs; no enviarlo mientras su comprobación de registros no pase. El usuario elegirá su contraseña personalmente. No hay clave genérica para comunicar.
+No reejecutar .local-tools/bootstrap-production-owner.mjs: la cuenta ya existe y la contraseña aleatoria de provisión no se conservó. El usuario elegirá su contraseña personalmente. No hay clave genérica para comunicar.
+
+## Ajuste de registros y correo de acceso completados
+Autorización específica: «autorizado». logs-config edit terminó con código 0. Lectura posterior: HTTP y WAF DISABLED/0 tanto en CloudWatch como S3; registros de base CloudWatch permanecen ENABLED. No se modificaron reglas de firewall ni tablas de auditoría.
+
+Se ejecutó una vez .local-tools/send-production-password-link.mjs. Verificó despliegue activo, configuración de registros y cuenta propietaria, y llamó al método oficial requestPasswordReset con retorno a https://clamor-conecta.amplify.app/login. El proveedor aceptó la solicitud para jlg477@gmail.com; código de salida 0. No se leyó ni imprimió contraseña o token. Recepción del correo y contraseña elegida aún no confirmadas. No reenviar automáticamente; si el usuario no lo encuentra o caduca, atender esa solicitud sin volver a crear la cuenta.

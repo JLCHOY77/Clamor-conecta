@@ -1,5 +1,5 @@
 # Estreno de producción — procedimiento preparado
-Fecha: 2026-12-24. Publicación n38ynpiwka SUCCEEDED desde d8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2. URL: https://clamor-conecta.amplify.app. Cuenta y cuatro sucursales inicializadas. Pendientes: autorización específica del ajuste de registros técnicos y contraseña privada del propietario.
+Fecha: 2026-12-24. Publicación n38ynpiwka SUCCEEDED desde d8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2. URL: https://clamor-conecta.amplify.app. Cuenta y cuatro sucursales inicializadas. Ajuste de registros autorizado y aplicado; solicitud del correo de contraseña aceptada. Pendiente: el propietario confirma recepción y establece su contraseña privada.
 
 ## Alcance para aprobar
 Publicar Clamor Conecta en el entorno production de la aplicación existente, en Ohio. Mantener preview con su ejemplo. Estrenar producción sin personas ni movimientos, con Central, San Miguelito, Chorrera y Chiriquí. Cuenta propietaria: jlg477@gmail.com / JLCHOY77; establecer una contraseña privada nueva. Mantener el plan actual, sin dominio comprado, sin merge a main y sin copias automáticas externas.
@@ -11,7 +11,7 @@ Publicar Clamor Conecta en el entorno production de la aplicación existente, en
 4. Confirmar `SCOPED` en el entorno. El rol IAM vinculado tiene PowerUserAccess como política adjunta, pero Amplify limita lo que puede asumir la aplicación mediante SCOPED. No ampliar este modo.
 
 ## Preparación de producción tras aprobar
-Configurar solo las dos variables propias de Clamor; los valores del backend los proporciona Amplify por entorno. Los dos comandos de variables se ejecutaron y verificaron. El de registros fue rechazado por revisión automática y sigue pendiente de aprobación específica; no reintentarlo sin esa respuesta:
+Configurar solo las dos variables propias de Clamor; los valores del backend los proporciona Amplify por entorno. Los dos comandos de variables se ejecutaron y verificaron. El de registros fue rechazado inicialmente; después de la autorización específica «autorizado», se ejecutó y comprobó DISABLED/0. Los comandos siguientes son registro del procedimiento ya completado:
 
 ```sh
 bash 01-TOOLS/AWS/aws.sh amplifygen3 var set CLAMOR_OWNER_EMAIL jlg477@gmail.com --app clamor-conecta --env production --output json
@@ -47,12 +47,12 @@ Si falla el primer despliegue, no hay versión productiva anterior a la que volv
 
 ## Entrega pendiente
 - [x] aprobación del alcance final: «si, aprobado», 2026-12-24
-- [x] variables leídas de vuelta; registros actuales documentados (HTTP5% y WAF sin configuración)
-- [ ] ajuste HTTP/WAF autorizado específicamente y aplicado; revisión automática lo bloqueó
+- [x] variables leídas de vuelta; registros actuales HTTP/WAF DISABLED/0
+- [x] ajuste HTTP/WAF autorizado específicamente y aplicado tras resolver el rechazo inicial
 - [x] despliegue SUCCEEDED y URL vigente
 - [x] backend y migraciones correctos
 - [x] propietario verificado y acceso real con JLCHOY77 comprobado; sesión de comprobación revocada
 - [x] cuatro sucursales, cero ejemplos
 - [x] plan FREE/ACTIVE comprobado después; procedimiento de respaldo documentado
-- [ ] correo para elegir contraseña solicitado tras resolver el ajuste de registros
+- [x] correo para elegir contraseña solicitado tras resolver el ajuste de registros; proveedor aceptó la solicitud
 - [ ] contraseña privada elegida e ingreso personal del propietario confirmado
