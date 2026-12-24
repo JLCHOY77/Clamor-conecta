@@ -6,7 +6,7 @@ Fecha: 2026-12-24. Base de preparación: 1e28f2744f7bec92a19b173bcb1c118d756a1c7
 - [x] T2: dependencias corregidas, 183/183 pruebas, tipos y build correctos. Auditoría: 0 críticos; revisión independiente APPROVE, 0 hallazgos en ronda 1. Preview AWS 5hicp1k51v SUCCEEDED; lectura pública y conteos posteriores correctos. Lint global no aprobado, limitación documentada.
 - [x] T3: [procedimiento concreto de publicación y recuperación](../releases/produccion-amplify.md), sin ejecutarlo.
 - [x] T4: despliegue productivo SUCCEEDED y backend READY; ajuste HTTP/WAF autorizado específicamente, aplicado y leído de vuelta (DISABLED/0 en CloudWatch y S3).
-- [ ] T5: cuenta propietaria y acceso autenticado comprobados; solicitud del correo de contraseña aceptada por AWS. Pendiente confirmar recepción, elección de contraseña e ingreso personal del propietario.
+- [x] T5: el propietario confirmó «si llego el correo» y después «si logre ingresar». Acceso personal aceptado; contraseña no solicitada, leída ni almacenada por el agente. Las cuatro sucursales constan en la comprobación autenticada previa.
 
 ## Decision queue
 - P1 resuelto 2026-12-24: el usuario respondió «si, aprobado» al estreno con cuatro sucursales, sin personas de prueba, JLCHOY77 y contraseña nueva privada, conservando preview y plan actual. Publicación e inicialización autorizadas; no implica permiso para cambiar a pago ni merge a main.
@@ -41,4 +41,9 @@ No reejecutar .local-tools/bootstrap-production-owner.mjs: la cuenta ya existe y
 ## Ajuste de registros y correo de acceso completados
 Autorización específica: «autorizado». logs-config edit terminó con código 0. Lectura posterior: HTTP y WAF DISABLED/0 tanto en CloudWatch como S3; registros de base CloudWatch permanecen ENABLED. No se modificaron reglas de firewall ni tablas de auditoría.
 
-Se ejecutó una vez .local-tools/send-production-password-link.mjs. Verificó despliegue activo, configuración de registros y cuenta propietaria, y llamó al método oficial requestPasswordReset con retorno a https://clamor-conecta.amplify.app/login. El proveedor aceptó la solicitud para jlg477@gmail.com; código de salida 0. No se leyó ni imprimió contraseña o token. Recepción del correo y contraseña elegida aún no confirmadas. No reenviar automáticamente; si el usuario no lo encuentra o caduca, atender esa solicitud sin volver a crear la cuenta.
+Se ejecutó una vez .local-tools/send-production-password-link.mjs. Verificó despliegue activo, configuración de registros y cuenta propietaria, y llamó al método oficial requestPasswordReset con retorno a https://clamor-conecta.amplify.app/login. El proveedor aceptó la solicitud para jlg477@gmail.com; código de salida 0. No se leyó ni imprimió contraseña o token. El propietario confirmó después la recepción y el ingreso. No reenviar automáticamente ni volver a crear la cuenta.
+
+## Cierre aceptado por el propietario
+2026-12-24: «si logre ingresar» confirma el acceso personal después del correo de contraseña. T1–T5 completadas para el alcance de estreno aprobado. Producción: https://clamor-conecta.amplify.app. No se consultaron nuevamente expedientes ni se hicieron cambios en la aplicación al registrar esta confirmación.
+
+Se conservan las limitaciones documentadas: copias externas manuales, avisos residuales de dependencias y lint global no aprobado. No se declara cubierto trabajo posterior ni se fusiona main. La PR1 sigue abierta; esto no impide el despliegue desde fuente ya verificado. [Guía de operación, respaldo y recuperación](../releases/produccion-amplify.md).

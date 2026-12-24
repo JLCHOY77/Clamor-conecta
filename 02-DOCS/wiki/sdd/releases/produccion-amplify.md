@@ -1,5 +1,5 @@
 # Estreno de producción — procedimiento preparado
-Fecha: 2026-12-24. Publicación n38ynpiwka SUCCEEDED desde d8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2. URL: https://clamor-conecta.amplify.app. Cuenta y cuatro sucursales inicializadas. Ajuste de registros autorizado y aplicado; solicitud del correo de contraseña aceptada. Pendiente: el propietario confirma recepción y establece su contraseña privada.
+Fecha: 2026-12-24. Publicación n38ynpiwka SUCCEEDED desde d8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2. URL: https://clamor-conecta.amplify.app. Cuenta y cuatro sucursales inicializadas. Ajuste de registros autorizado y aplicado. El propietario confirmó la recepción del correo y su ingreso personal: «si logre ingresar». Entrega del estreno completada.
 
 ## Alcance para aprobar
 Publicar Clamor Conecta en el entorno production de la aplicación existente, en Ohio. Mantener preview con su ejemplo. Estrenar producción sin personas ni movimientos, con Central, San Miguelito, Chorrera y Chiriquí. Cuenta propietaria: jlg477@gmail.com / JLCHOY77; establecer una contraseña privada nueva. Mantener el plan actual, sin dominio comprado, sin merge a main y sin copias automáticas externas.
@@ -31,7 +31,7 @@ bash 01-TOOLS/AWS/aws.sh amplifygen3 deploy --app clamor-conecta --env productio
 Con el identificador devuelto, ejecutar `amplifygen3 deployment get --id ID --watch` mediante el mismo wrapper. Anotar ID, estado terminal, commit y URL. Consultar backend y migraciones. HTTP 200 por sí solo no demuestra acceso autenticado. No inventar el enlace antes de que AWS lo asigne.
 
 ## Propietario e inicio
-Provisionar únicamente la cuenta propietaria en el backend production, con contraseña aleatoria no impresa, enviada a la CLI por entrada estándar. No copiar hashes ni contraseñas de preview. Ejecución observada: el proveedor confirmó que el correo del propietario ya estaba verificado en preview; junto con la aprobación expresa del alta, se utilizó esa evidencia para crear su cuenta productiva verificada. No se trasladaron contraseñas ni sesiones. La elección de contraseña privada por el propietario sigue pendiente mediante el enlace de la plataforma.
+Provisionar únicamente la cuenta propietaria en el backend production, con contraseña aleatoria no impresa, enviada a la CLI por entrada estándar. No copiar hashes ni contraseñas de preview. Ejecución observada: el proveedor confirmó que el correo del propietario ya estaba verificado en preview; junto con la aprobación expresa del alta, se utilizó esa evidencia para crear su cuenta productiva verificada. No se trasladaron contraseñas ni sesiones. Tras el enlace de la plataforma, el propietario confirmó que pudo ingresar; su contraseña privada no se consultó.
 
 El alias JLCHOY77 funciona antes del setup mediante las variables del propietario. La primera sesión verificada permite el setup existente, que crea las cuatro sucursales y el administrador de forma atómica. Confirmar en sesión real: rol administrador, cuatro sucursales, cero personas, cero visitas. No introducir expedientes ficticios para probar producción.
 
@@ -45,7 +45,7 @@ El plan Basic no incluye restauración puntual administrada y puede pausar un ba
 ## Recuperación
 Si falla el primer despliegue, no hay versión productiva anterior a la que volver: conservar preview, resolver el fallo y repetir sobre el mismo entorno, sin eliminar el backend. Si se publica pero el acceso falla, no anunciar el estreno operativo. Tras futuras versiones, volver al despliegue anterior revierte código, no los datos; una restauración de datos requiere su propio respaldo y alcance aprobado.
 
-## Entrega pendiente
+## Entrega completada
 - [x] aprobación del alcance final: «si, aprobado», 2026-12-24
 - [x] variables leídas de vuelta; registros actuales HTTP/WAF DISABLED/0
 - [x] ajuste HTTP/WAF autorizado específicamente y aplicado tras resolver el rechazo inicial
@@ -55,4 +55,4 @@ Si falla el primer despliegue, no hay versión productiva anterior a la que volv
 - [x] cuatro sucursales, cero ejemplos
 - [x] plan FREE/ACTIVE comprobado después; procedimiento de respaldo documentado
 - [x] correo para elegir contraseña solicitado tras resolver el ajuste de registros; proveedor aceptó la solicitud
-- [ ] contraseña privada elegida e ingreso personal del propietario confirmado
+- [x] flujo privado de contraseña e ingreso personal aceptados por la confirmación del propietario «si logre ingresar»; no se inspeccionó su contraseña

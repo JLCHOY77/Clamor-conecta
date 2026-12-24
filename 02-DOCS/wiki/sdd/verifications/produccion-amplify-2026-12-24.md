@@ -1,5 +1,8 @@
 # Verificación de preparación — 24 de diciembre
 
+## Aceptación final del acceso
+El propietario confirmó primero «si llego el correo» y después «si logre ingresar». Con esta evidencia humana se cierra T5 del estreno. La cuenta JLCHOY77, rol administrador y cuatro sucursales ya se comprobaron mediante la sesión autorizada previa. No se atribuye al usuario una inspección adicional de sucursales que no declaró ni se afirma haber visto su contraseña. Este cierre solo modifica documentación; no cambia ni consulta registros productivos.
+
 ## Estreno productivo posterior a la aprobación
 Usuario: «si, aprobado». Checkout d8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2; código funcional idéntico al revisado. Deployment n38ynpiwka SUCCEEDED y activo en https://clamor-conecta.amplify.app. Backend READY; cuatro migraciones aplicadas, cero pendientes. Login y logo HTTP200; marca/no-referrer comprobados. Variables coinciden con propietario/alias aprobados. SCOPED y AWS FREE/ACTIVE conservados.
 
@@ -7,7 +10,7 @@ Cuenta propietaria de producción nueva, sin copiar contraseña ni sesión de pr
 
 Conteos de producción: personas0, visitas0, sucursales4, usuariosactivos1, fichas0. Preview: personas1, visitas1, sucursales4, usuariosactivos1, fichas1. Sin expedientes reales leídos ni exportados.
 
-Actualización posterior: el usuario autorizó específicamente el ajuste HTTP/WAF con «autorizado». logs-config edit terminó correctamente; lectura posterior confirma DISABLED/0 en CloudWatch/S3 para HTTP y WAF. Los registros PostgreSQL siguen habilitados; la auditoría funcional y las reglas de firewall no se cambiaron. La solicitud del correo de contraseña para jlg477@gmail.com fue aceptada por el método oficial requestPasswordReset, con retorno a producción/login. No se obtuvo ni imprimió token o contraseña. Recepción del correo y acceso personal con contraseña elegida por el propietario siguen sin confirmar.
+Actualización posterior: el usuario autorizó específicamente el ajuste HTTP/WAF con «autorizado». logs-config edit terminó correctamente; lectura posterior confirma DISABLED/0 en CloudWatch/S3 para HTTP y WAF. Los registros PostgreSQL siguen habilitados; la auditoría funcional y las reglas de firewall no se cambiaron. La solicitud del correo de contraseña para jlg477@gmail.com fue aceptada por el método oficial requestPasswordReset, con retorno a producción/login. No se obtuvo ni imprimió token o contraseña. Recepción e ingreso personal fueron confirmados posteriormente, según la aceptación final indicada arriba.
 
 ## Base observada
 Commit inicial 1e28f2744f7bec92a19b173bcb1c118d756a1c7e. Árbol limpio y rama migracion-amplify alineada con origin al inicio. Sesión AWS vigente, backend READY, cuenta FREE/ACTIVE. Production: sin URL, despliegue, rama de backend ni variables. Permisos del entorno SCOPED. Registros HTTP a CloudWatch habilitados al 5%; registros PostgreSQL habilitados. Sin cambios remotos en esta preparación.

@@ -5,8 +5,8 @@ UsuarioJLCHOY77administrador y4sucursales;personas0/visitas0/fichas0. Previewcon
 Acceso real comprobado y sesión revocada;AWSFREE/ACTIVE,backendREADY,4migraciones/0pendientes.
 Registros HTTP/WAF: ajuste autorizado específicamente, aplicado y verificado DISABLED/0 en CloudWatch/S3.
 Firewall, auditoría de Clamor y registros PostgreSQL conservados.
-Correo de contraseña solicitado a jlg477@gmail.com y aceptado por AWS; recepción aún no confirmada.
-Pendiente: el usuario abre el correo, establece contraseña privada y entra como JLCHOY77.
+El usuario confirmó recepción del correo y acceso personal: «si logre ingresar».
+Estreno completado; T1–T5 cerradas. Contraseña privada no consultada ni guardada.
 No reejecutarbootstrap-production-owner.mjs ni scriptsviejosdeclave; cuentayaexiste,contraseñaprovisionalnoconservada.
 send-production-password-link.mjs ya se ejecutó una vez; no reenviar salvo necesidad indicada por el usuario.
 Estado:02-DOCS/wiki/sdd/progress/produccion-amplify.md

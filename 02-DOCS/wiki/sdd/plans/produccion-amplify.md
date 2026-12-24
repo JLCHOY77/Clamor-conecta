@@ -6,7 +6,7 @@ status: approved-in-autopilot
 timestamp: 2026-12-24T15:00:00Z
 ---
 # Plan de producción
-Spec: [produccion-amplify](../specs/produccion-amplify.md). Preparación aprobada por modo automático; el estreno conserva su aprobación final.
+Spec: [produccion-amplify](../specs/produccion-amplify.md). Preparación aprobada por modo automático; estreno autorizado expresamente y completado el 2026-12-24. Acceso personal confirmado por el propietario. Los estados de la tabla de secuencia describen la planificación inicial; el cierre consta en el progreso.
 
 ## 0. Global Constraints
 - Amplify en us-east-2; horario America/Panama; datos y fotos en PostgreSQL.
@@ -67,4 +67,4 @@ Comprobación T2: `bash /private/tmp/clamor-ficha-checks.sh` (suite existente, t
 | Límites gratuitos | confirmar plan, no elevar presupuesto; detener si AWS exige pago |
 | Fallo inicial | no hay release de producción anterior; mantener sitio sin uso hasta resolver; preview intacto. Después del estreno, rollback de código no revierte datos |
 
-Abierto: autorización final de producción. No se pregunta de nuevo por Ohio, nombre, correo, sucursales ni motor de base de datos.
+Decisiones del estreno resueltas: publicación aprobada, ajuste de registros aprobado específicamente y acceso personal confirmado. No se habilitaron plan pagado, copias externas automáticas ni merge a main. No quedan decisiones bloqueantes para este alcance.

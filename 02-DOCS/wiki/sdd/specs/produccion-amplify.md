@@ -2,7 +2,9 @@
 type: spec
 title: Preparación y estreno de producción
 slug: produccion-amplify
-status: planned
+status: shipped
+pr: https://github.com/JLCHOY77/Clamor-conecta/pull/1
+deployment: n38ynpiwka
 branch: migracion-amplify
 timestamp: 2026-12-24T15:00:00Z
 approval: preparación automática y publicación del alcance final aprobada expresamente el 2026-12-24
@@ -10,7 +12,7 @@ approval: preparación automática y publicación del alcance final aprobada exp
 # Clamor Conecta en producción
 
 ## Problem & why
-El propietario terminó de revisar el registro, las fichas y sus exportaciones el 23 de diciembre. Solicitó continuar con producción al día siguiente y retomó el trabajo el 24. El enlace disponible sigue siendo de pruebas y producción todavía no está inicializada.
+El propietario terminó de revisar el registro, las fichas y sus exportaciones el 23 de diciembre. Solicitó continuar con producción al día siguiente y retomó el trabajo el 24. Al iniciar este alcance, el enlace disponible era el de pruebas y producción todavía no estaba inicializada.
 
 ## Cost of not building it
 La operación seguiría usando un entorno que contiene el expediente ficticio solicitado para probar la ficha. Los accesos y registros reales no tendrían una separación clara de las pruebas.
@@ -64,4 +66,7 @@ Nuevas pantallas, cambios de ficha, dominio propio, pagos, automatización de co
 - **decisión resuelta** — el 2026-12-24 el usuario aprobó expresamente el alcance final para activar producción con cuatro sucursales, sin personas de prueba, JLCHOY77 y contraseña privada nueva, manteniendo preview y plan actual.
 
 ## Clarifications
-2026-12-24: revisión de las cinco categorías de clarify. Actor y permisos heredados; referencia visual aprobada; estado vacío especificado; preview preservado; comprobaciones ejecutables; prestaciones adyacentes excluidas. AWS confirma que los nuevos entornos no copian filas ni usuarios. Cuenta FREE/ACTIVE comprobada en vivo. Producción aún no tiene rama de backend, variables ni despliegue.
+2026-12-24, inventario inicial: revisión de las cinco categorías de clarify. Actor y permisos heredados; referencia visual aprobada; estado vacío especificado; preview preservado; comprobaciones ejecutables; prestaciones adyacentes excluidas. AWS confirma que los nuevos entornos no copian filas ni usuarios. Cuenta FREE/ACTIVE comprobada en vivo. En ese momento producción no tenía rama de backend, variables ni despliegue.
+
+## Resultado aceptado
+Estreno n38ynpiwka publicado en https://clamor-conecta.amplify.app desde d8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2; sin merge a main. Las autorizaciones del estreno y de los registros técnicos constan en el progreso. Tras recibir el correo, el propietario confirmó «si logre ingresar». Alcance completado, con evidencia y límites en [verificación](../verifications/produccion-amplify-2026-12-24.md) y [guía de operación](../releases/produccion-amplify.md).
