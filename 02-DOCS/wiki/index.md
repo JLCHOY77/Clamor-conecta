@@ -5,6 +5,7 @@
 - [Estado de producción](sdd/progress/produccion-amplify.md)
 - [Procedimiento de estreno](sdd/releases/produccion-amplify.md)
 - [Comprobaciones para producción](sdd/verifications/produccion-amplify-2026-12-24.md)
+- [Revisión de preparación](sdd/reviews/produccion-amplify.md)
 - [Instalación local de ECC](ftd/instalacion-ecc.md)
 - [Migración a AWS Amplify](ftd/migracion-amplify.md)
 - [Constitución](sdd/constitution.md)

@@ -1,3 +1,15 @@
+PREPARACIÓN DE PRODUCCIÓN — 24-12-2026
+Head funcional384e66d22d4e5c02df19bd8b9957f59191e6571d.
+Next16.5.3/React19.2.9;183/183 pruebas, tipos/build correctos; revisión independiente0hallazgos.
+Sin críticos en npm audit;33paquetes señalados(13omit-dev)documentados. Lintglobalnoaprobado.
+Producción aún sin publicar; autorización final pendiente. No cambia plan ni merge a main.
+Estreno propuesto:basevacía,4sucursales,JLCHOY77 con contraseña nueva privada; Apolo queda enpreview.
+Cuenta AWSFREE/ACTIVE; productionSCOPED,sinvariablesnirama al inventarioinicial.
+Plan/progreso:02-DOCS/wiki/sdd/progress/produccion-amplify.md
+Procedimiento:02-DOCS/wiki/sdd/releases/produccion-amplify.md
+Pendiente calificación enpreview de la versióncorregida y cierre delalcance para aprobar.
+
+--- Estado anterior ---
 ÚLTIMO AJUSTE — BOTONES DEL EXPEDIENTE ARRIBA
 Fuente2b515dd8f31613503253d45cd458e613074dc795; checkout9e503fb5cec3da5aee332b44717576dff6f2b4d7; desplieguermik6hjni6SUCCEEDED.
 Preview: https://preview-huw3--clamor-conecta.amplify.app

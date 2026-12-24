@@ -49,7 +49,7 @@ No se escriben reproducciones de vulnerabilidades. Se usan actualizaciones del p
 | Tarea | Estado inicial | Traza | Dependencia | Done-check | Riesgo previsto |
 |---|---|---|---|---|---|
 | T1 inventario | completo | AC1/4/7 | ninguna | CLI confirma READY, FREE/ACTIVE, production sin rama/URL/variables, conteos preview | solo lectura |
-| T2 mantenimiento y validación | pendiente | AC2/3 | T1 | audit, 183 pruebas, tipos y build, revisión independiente | tier 1 por rsc risk package.json package-lock.json |
+| T2 mantenimiento y validación | pendiente | AC2/3 | T1 | audit, 183 pruebas, tipos y build, revisión independiente; calificación de la misma versión en preview autorizado, sin alterar datos | tier 1 por rsc risk package.json package-lock.json |
 | T3 preparar publicación | pendiente | AC4/6/7 | T2 | instrucciones exactas, límites, reversión y autorización concreta | documentación tier 0 |
 | T4 activar producción | bloqueado aprobación | AC1/4/5/7 | T3 + autorización final | configuración leída de vuelta, deployment SUCCEEDED, health/migrations, cero ejemplos, propietario | configuración IAM/auth tier 2 si hay cambios de código |
 | T5 entregar y comprobar acceso | pendiente | AC5/6 | T4 | URL, ingreso real del propietario, cuatro sucursales y guía de respaldo | lectura y flujo autorizado |
