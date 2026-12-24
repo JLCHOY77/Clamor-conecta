@@ -31,4 +31,7 @@ Estos límites son trazado estático del uso, no garantía de ausencia de fallos
 - Cobertura porcentual: no medida; no se afirma un porcentaje a partir del número de pruebas.
 - Producción: no desplegada; acceso del propietario no verificado aún.
 
+## Calificación en Amplify
+Preview publicado mediante fuente, sin cambios funcionales posteriores a la revisión: checkout deefe9da50d508a0a5a6a2457fdd00e1a55b0e1f; despliegue 5hicp1k51v SUCCEEDED. AWS volvió a instalar y compilar para Linux. HTTP 200; ocho activos JavaScript; etiquetas de descarga/impresión y clases de encabezado verificadas. Backend READY, cuatro migraciones aplicadas, cero pendientes; AWS FREE/ACTIVE después. Los cinco conteos de preview coinciden con el inventario inicial. Producción aún no tiene URL. Alcance remoto: publicación, recursos públicos, metadatos y conteos; no se prueba una nueva sesión autenticada ni exportación real del propietario.
+
 Evidencia local temporal: `clamor-production-{npm-audit,runtime-audit,audit-after,runtime-audit-after,updated-checks,lint}` bajo `/private/tmp`, con extensiones JSON/log según corresponda. No contiene credenciales ni expedientes.

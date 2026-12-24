@@ -7,7 +7,9 @@ Estreno propuesto:basevacía,4sucursales,JLCHOY77 con contraseña nueva privada;
 Cuenta AWSFREE/ACTIVE; productionSCOPED,sinvariablesnirama al inventarioinicial.
 Plan/progreso:02-DOCS/wiki/sdd/progress/produccion-amplify.md
 Procedimiento:02-DOCS/wiki/sdd/releases/produccion-amplify.md
-Pendiente calificación enpreview de la versióncorregida y cierre delalcance para aprobar.
+Previewcorregido:5hicp1k51vSUCCEEDED desdecheckoutdeefe9d;HTTP200,activosverificados,conteosconservados.
+BackendREADY;4migracionesaplicadas,0pendientes;AWSFREE/ACTIVEtraspublicar.
+Pendiente exclusivamente aprobación del estreno y ejecución/verificación de producción (T4/T5).
 
 --- Estado anterior ---
 ÚLTIMO AJUSTE — BOTONES DEL EXPEDIENTE ARRIBA

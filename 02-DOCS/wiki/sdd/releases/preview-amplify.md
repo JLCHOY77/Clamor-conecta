@@ -1,6 +1,8 @@
 # Vista previa publicada
 
-Último ajuste: controles de Excel/PDF del historial y descarga/impresión de ficha en el encabezado, junto al movimiento. Despliegue rmik6hjni6SUCCEEDED, comprobado2026-12-23a15:13Panamá; fuente2b515dd, checkout9e503fb.56/56 pertinentes, tipos/build, capturas escritorio/móvil y revisión final sin hallazgos nuevos. AWSFREE/ACTIVE. [Evidencia del ajuste](../../ftd/botones-expediente-arriba.md).
+Última publicación: mantenimiento de dependencias para preparar producción, 2026-12-24. Next16.5.3/React19.2.9; despliegue5hicp1k51v SUCCEEDED desde checkoutdeefe9d, fuente384e66d.183/183, tipos/build y revisión independiente sin hallazgos. Página/activos públicos y conteos comprobados; migraciones4aplicadas/0pendientes, backendREADY y AWSFREE/ACTIVE. Producción aún no publicada. [Evidencia](../verifications/produccion-amplify-2026-12-24.md).
+
+Interfaz vigente: controles de Excel/PDF del historial y descarga/impresión de ficha en el encabezado, junto al movimiento. Publicación anteriorrmik6hjni6SUCCEEDED, comprobada2026-12-23a15:13Panamá; fuente2b515dd, checkout9e503fb.56/56 pertinentes, tipos/build, capturas escritorio/móvil y revisión final sin hallazgos nuevos. [Evidencia del ajuste](../../ftd/botones-expediente-arriba.md).
 
 Publicación anterior: descarga PDF e impresión de la ficha con cinco líneas y espacios manuscritos. Despliegue ksx9vomdwt SUCCEEDED el2026-12-23, comprobado14:26Panamá. Fuente1166686, checkout15aa552;183/183, tipos/build, revisión APPROVE WITH NITS sin bloqueos. Botones verificados en activos publicados, fuentesHTTP200 y exportación sin sesión401. AWSFREE/ACTIVE. [Evidencia actual](../verifications/ficha-pdf-2026-12-23.md).
 
