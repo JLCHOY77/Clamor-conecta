@@ -1,5 +1,10 @@
 
 ## Sistema de registro
+- [Preparación de producción](sdd/specs/produccion-amplify.md)
+- [Plan de producción](sdd/plans/produccion-amplify.md)
+- [Estado de producción](sdd/progress/produccion-amplify.md)
+- [Procedimiento de estreno](sdd/releases/produccion-amplify.md)
+- [Comprobaciones para producción](sdd/verifications/produccion-amplify-2026-12-24.md)
 - [Instalación local de ECC](ftd/instalacion-ecc.md)
 - [Migración a AWS Amplify](ftd/migracion-amplify.md)
 - [Constitución](sdd/constitution.md)
