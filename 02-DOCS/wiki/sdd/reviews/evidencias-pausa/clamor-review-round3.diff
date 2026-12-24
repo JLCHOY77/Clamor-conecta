@@ -1,0 +1,113 @@
+--- before/lib/server/api.ts
++++ after/lib/server/api.ts
+@@ -39,7 +39,7 @@
+             const payload=await readJson(req);if(!payload||typeof payload!=='object'||Array.isArray(payload))fail(400,'Solicitud inválida.');return json(await setup(i, payload));
+         }
+         const u = await user();
+-        if(path.startsWith('/api/restore-upload/')&&req.method==='POST')return handleRestoreUpload(req,u,path.slice('/api/restore-upload/'.length));
++        if(path.startsWith('/api/restore-upload/')&&req.method==='POST')return await handleRestoreUpload(req,u,path.slice('/api/restore-upload/'.length));
+         if(path==='/api/intake'&&req.method==='GET')return json(await getIntake(u,url.searchParams));
+         if (path === '/api/data' && req.method === 'GET')
+             return json(await data(u, url.searchParams));
+--- before/lib/server/core.ts
++++ after/lib/server/core.ts
+@@ -90,6 +90,6 @@
+  const s=scope(u,'v.branch_id'),b=scope(u,'i.branch_id');
+  const visible=await first('SELECT 1 FROM visits v WHERE v.person_id=? AND v.voided_at IS NULL AND '+s.sql,[id,...s.args]);
+  const intake=await first('SELECT 1 FROM intakes i WHERE i.person_id=? AND '+b.sql,[id,...b.args]);
+- const creator=u.role==='operator'&&u.branch_ids.length>0?await first("SELECT 1 FROM audit a WHERE a.entity='people' AND a.entity_id=? AND a.action='person.create' AND a.user_id=? AND NOT EXISTS(SELECT 1 FROM visits WHERE person_id=?)",[id,u.id,id]):null;
++ const creator=u.role==='operator'&&u.branch_ids.length>0?await first("SELECT 1 FROM audit a WHERE a.entity='people' AND a.entity_id=? AND a.action='person.create' AND a.user_id=? AND NOT EXISTS(SELECT 1 FROM visits WHERE person_id=?) AND NOT EXISTS(SELECT 1 FROM intakes WHERE person_id=?)",[id,u.id,id,id]):null;
+  if(!visible&&!intake&&!creator)fail(403,'No tienes acceso a este expediente.');
+ }
+--- before/lib/server/files.ts
++++ after/lib/server/files.ts
+@@ -268,7 +268,7 @@
+   reason=text(reason,'Motivo de restauración',true,1000);
+   if(bytes.length<1||bytes.length>MAX_BACKUP)fail(400,'Selecciona un respaldo JSON de máximo 128 MB.');
+   let parsed:unknown;
+-  try { parsed=JSON.parse(Buffer.from(bytes).toString('utf8')); } catch { fail(400,'El respaldo no contiene JSON válido.'); }
++  try { parsed=JSON.parse(Buffer.from(bytes).toString('utf8').replace(/^\uFEFF/,'')); } catch { fail(400,'El respaldo no contiene JSON válido.'); }
+   const {backup,data,photos}=await validateBackup(parsed);
+   await withTransaction(async()=>{
+     // This lock closes the check/insert race with concurrent writers while keeping the operation atomic.
+--- before/tests/integration.test.mjs
++++ after/tests/integration.test.mjs
+@@ -6,6 +6,7 @@
+ import { pathToFileURL } from 'node:url';
+ import { build } from 'esbuild';
+ import sharp from 'sharp';
++import {uploadRestore} from '../lib/restore-upload.ts';
+ import { startTestPostgres } from './helpers/postgres.mjs';
+ import ExcelJS from 'exceljs';
+ import { PDFDocument } from 'pdf-lib';
+@@ -218,6 +219,9 @@
+       const created=await action('person.save',{first_name:'Autoría',last_name:'Prueba',cedula:'PHOTO-REVOKE',declared_age:30,occupation:'Prueba'},scopedViewer);assert.equal(created.status,200);
+       const form=new FormData();form.set('file',new File([await readFile(join(root,'tests/fixtures/valid.png'))],'photo.png',{type:'image/png'}));
+       assert.equal((await request('/api/photo/'+created.data.id,{method:'POST',body:form},scopedViewer)).status,200);
++      assert.equal((await action('intake.save',{person_id:created.data.id,branch_id:state.branches[0].id,general:{}},scopedViewer)).status,200);
++      assert.equal((await action('user.save',{...grant,branch_ids:[state.branches[1].id]})).status,200);
++      assert.equal((await request('/api/photo/'+created.data.id,{},scopedViewer)).status,403,'Una ficha en la sucursal anterior limita el acceso aunque no haya visitas');
+       assert.equal((await action('user.save',{...grant,role:'viewer',branch_ids:[]})).status,200);
+       assert.equal((await request('/api/photo/'+created.data.id,{},scopedViewer)).status,403);
+     });
+@@ -306,14 +310,12 @@
+     });
+     let expectedIntake;
+     await t.test('AC3/4/7: ficha HTTP conserva cinco firmas y confidencial por sucursal',async()=>{
+-      const bytes=await sharp(randomBytes(200*100*3),{raw:{width:200,height:100,channels:3}}).png().toBuffer();assert.ok(bytes.length<61440);
+-      const signature='data:image/png;base64,'+bytes.toString('base64');
+       const general={nationality:'Panameña',family_contacts:[{relationship:'Madre',name:'Familiar ficticio',phone:'60000000',age:'60',email:'family@example.test',occupation:'Docente'}]};
+-      for(const key of ['participant_signature','director_signature','commitment_signature','guardian_signature','representative_signature'])general[key]=signature;
++      for(const key of ['participant_signature','director_signature','commitment_signature','guardian_signature','representative_signature']){const bytes=await sharp(randomBytes(200*100*3),{raw:{width:200,height:100,channels:3}}).png().toBuffer();assert.ok(bytes.length<61440);general[key]='data:image/png;base64,'+bytes.toString('base64');}
+       const query='/api/intake?person_id='+person+'&branch_id='+state.branches[0].id;
+       const payload={person_id:person,branch_id:state.branches[0].id,general,confidential:{medical_allergies:'CONFIDENTIAL-ROUNDTRIP',pending_causes:'Nota voluntaria'}};
+       const saved=await action('intake.save',payload);assert.equal(saved.status,200,JSON.stringify(saved.data));
+-      expectedIntake=(await json(query)).data;assert.ok(JSON.stringify(expectedIntake.general).length>400000);
++      expectedIntake=(await json(query)).data;assert.deepEqual(expectedIntake.general,general);assert.ok(JSON.stringify(expectedIntake.general).length>400000);
+       assert.equal((await json(query,{},operator)).data.confidential.medical_allergies,'CONFIDENTIAL-ROUNDTRIP');
+       assert.equal((await action('intake.save',payload,operator)).status,403);
+       const opRow=await DB.prepare('SELECT * FROM users WHERE id=?').bind(operatorId).first();
+@@ -323,6 +325,17 @@
+       assert.equal((await json('/api/intake?person_id='+person+'&branch_id='+state.branches[1].id,{},operator)).status,403);
+       assert.equal((await action('user.save',{...grant,confidential_branch_ids:grant.branch_ids})).status,200);
+       assert.equal((await json(query,{},operator)).data.confidential.medical_allergies,'CONFIDENTIAL-ROUNDTRIP');
++    });
++    await t.test('AC7: transporte HTTP devuelve errores JSON y rechaza operadores',async()=>{
++      const start={method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({size:2})};
++      const denied=await request('/api/restore-upload/start',start,operator);assert.equal(denied.status,403);assert.equal(typeof (await denied.json()).error,'string');
++      const begun=await json('/api/restore-upload/start',start);assert.equal(begun.status,200);
++      const id=begun.data.id;
++      try{
++        assert.equal((await request('/api/restore-upload/chunk?id='+id+'&index=0',{method:'POST',body:'{}'})).status,200);
++        const rejected=await json('/api/restore-upload/finish',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,reason:'Prueba de archivo inválido'})});
++        assert.equal(rejected.status,400);assert.equal(typeof rejected.data.error,'string');
++      }finally{await request('/api/restore-upload/cancel',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id})});}
+     });
+     let downloadedBackup;
+     await t.test('AC10: copia completa incluye datos y foto y no permite acceso operador',async()=>{
+@@ -353,8 +366,7 @@
+       const overlapForm=new FormData();overlapForm.set('reason','Superposición con zonas diferentes');overlapForm.set('file',new File([JSON.stringify(overlapping)],'overlap.json',{type:'application/json'}));
+       const invalidOverlap=await request('/api/restore',{method:'POST',body:overlapForm});assert.equal(invalidOverlap.status,409,await invalidOverlap.text());
+       assert.equal((await json('/api/data?view=people')).data.total,0,'La restauración rechazada debe revertir sus filas');
+-      const good=new FormData();good.set('reason','Restauración comprobada en entorno temporal');good.set('file',new File([JSON.stringify(downloadedBackup)],'respaldo.json',{type:'application/json'}));
+-      const restored=await request('/api/restore',{method:'POST',body:good});assert.equal(restored.status,200,await restored.text());
++      await uploadRestore(new File([new Uint8Array([239,187,191]),JSON.stringify(downloadedBackup)],'respaldo.json',{type:'application/json'}),'Restauración comprobada en entorno temporal',(url,options)=>request(url,options));
+       assert.equal((await json('/api/data?view=people')).data.total,downloadedBackup.data.people.length);
+       const restoredIntake=(await json('/api/intake?person_id='+person+'&branch_id='+state.branches[0].id)).data;assert.deepEqual(restoredIntake.general,expectedIntake.general);assert.deepEqual(restoredIntake.confidential,expectedIntake.confidential);
+       const restoredPhoto=downloadedBackup.photos.find(photo=>photo.person_id===person);assert.ok(restoredPhoto);assert.deepEqual(Buffer.from(await (await request('/api/photo/'+person)).arrayBuffer()),Buffer.from(restoredPhoto.base64,'base64'));
+--- before/tests/restore-upload-client.test.mjs
++++ after/tests/restore-upload-client.test.mjs
+@@ -2,10 +2,11 @@
+ import assert from 'node:assert/strict';
+ import {uploadRestore} from '../lib/restore-upload.ts';
+ test('restore larger than Amplify request limit uses bounded chunks and finalizes only once complete',async()=>{
+- const file=new File([new Uint8Array(8*1024*1024+3)],'backup.json');let size=0,index=0,finished=false;
++ const bytes=new Uint8Array(8*1024*1024+3);for(let i=0;i<9;i++)bytes.fill(i+1,i*1024*1024,Math.min(bytes.length,(i+1)*1024*1024));
++ const file=new File([bytes],'backup.json');let size=0,index=0,finished=false;
+  await uploadRestore(file,'Recuperación autorizada',async(url,init)=>{
+   if(url.endsWith('/start'))return Response.json({id:'upload-id',chunk_size:1024*1024});
+-  if(url.includes('/chunk?')){assert.equal(new URL('https://app.test'+url).searchParams.get('index'),String(index++));assert.ok(init.body.size<=1024*1024);size+=init.body.size;return Response.json({ok:true});}
++  if(url.includes('/chunk?')){assert.equal(new URL('https://app.test'+url).searchParams.get('index'),String(index++));assert.ok(init.body.size<=1024*1024);assert.deepEqual(Buffer.from(await init.body.arrayBuffer()),Buffer.from(bytes.subarray(size,size+init.body.size)));size+=init.body.size;return Response.json({ok:true});}
+   assert.ok(url.endsWith('/finish'));assert.equal(size,file.size);assert.equal(JSON.parse(init.body).reason,'Recuperación autorizada');finished=true;return Response.json({ok:true});
+  });assert.equal(index,9);assert.equal(finished,true);
+ });

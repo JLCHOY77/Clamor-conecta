@@ -1,0 +1,141 @@
+PRODUCCIÓN PUBLICADA — 24-12-2026
+https://clamor-conecta.amplify.app
+Deploymentn38ynpiwkaSUCCEEDED;checkoutd8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2.
+UsuarioJLCHOY77administrador y4sucursales;personas0/visitas0/fichas0. Previewconservado.
+Acceso real comprobado y sesión revocada;AWSFREE/ACTIVE,backendREADY,4migraciones/0pendientes.
+Registros HTTP/WAF: ajuste autorizado específicamente, aplicado y verificado DISABLED/0 en CloudWatch/S3.
+Firewall, auditoría de Clamor y registros PostgreSQL conservados.
+El usuario confirmó recepción del correo y acceso personal: «si logre ingresar».
+Estreno completado; T1–T5 cerradas. Contraseña privada no consultada ni guardada.
+No reejecutarbootstrap-production-owner.mjs ni scriptsviejosdeclave; cuentayaexiste,contraseñaprovisionalnoconservada.
+send-production-password-link.mjs ya se ejecutó una vez; no reenviar salvo necesidad indicada por el usuario.
+Estado:02-DOCS/wiki/sdd/progress/produccion-amplify.md
+
+--- Preparación anterior ---
+PREPARACIÓN DE PRODUCCIÓN — 24-12-2026
+Head funcional384e66d22d4e5c02df19bd8b9957f59191e6571d.
+Next16.5.3/React19.2.9;183/183 pruebas, tipos/build correctos; revisión independiente0hallazgos.
+Sin críticos en npm audit;33paquetes señalados(13omit-dev)documentados. Lintglobalnoaprobado.
+Producción aún sin publicar; autorización final pendiente. No cambia plan ni merge a main.
+Estreno propuesto:basevacía,4sucursales,JLCHOY77 con contraseña nueva privada; Apolo queda enpreview.
+Cuenta AWSFREE/ACTIVE; productionSCOPED,sinvariablesnirama al inventarioinicial.
+Plan/progreso:02-DOCS/wiki/sdd/progress/produccion-amplify.md
+Procedimiento:02-DOCS/wiki/sdd/releases/produccion-amplify.md
+Previewcorregido:5hicp1k51vSUCCEEDED desdecheckoutdeefe9d;HTTP200,activosverificados,conteosconservados.
+BackendREADY;4migracionesaplicadas,0pendientes;AWSFREE/ACTIVEtraspublicar.
+Pendiente exclusivamente aprobación del estreno y ejecución/verificación de producción (T4/T5).
+
+--- Estado anterior ---
+ÚLTIMO AJUSTE — BOTONES DEL EXPEDIENTE ARRIBA
+Fuente2b515dd8f31613503253d45cd458e613074dc795; checkout9e503fb5cec3da5aee332b44717576dff6f2b4d7; desplieguermik6hjni6SUCCEEDED.
+Preview: https://preview-huw3--clamor-conecta.amplify.app
+Historial: Excel/PDF arriba junto a Registrar ingreso/salida.
+Ficha: Descargar ficha PDF/Imprimir ficha en la misma zona, con sus avisos.
+56/56 pruebas pertinentes, tipos/build y revisión final sin hallazgos nuevos.
+Escritorio/móvil inspeccionados; aviso móvil a320px visible. L78fixed.
+AWSFREE/ACTIVE; PR1abierta, sin merge a main ni cambios de datos reales.
+Detalle:02-DOCS/wiki/ftd/botones-expediente-arriba.md
+
+--- Función anterior: ficha PDF e impresión ---
+
+ÚLTIMA FUNCIÓN — FICHA PDF E IMPRESIÓN PUBLICADA
+Preview: https://preview-huw3--clamor-conecta.amplify.app
+Fuente11666864ffb40209af41153079e844610f456d1d; checkout15aa55247c1abf322c5ff685bba0d267d6754aeb.
+AmplifyOhio/preview: ksx9vomdwtSUCCEEDED. AWSFREE/ACTIVE.
+Personas > expediente > Ficha de ingreso > seleccionar sucursal:
+Descargar ficha PDF o Imprimir ficha. Cinco espacios subrayados para firma manual.
+183/183 con PostgreSQL/Chrome, tipos/build y revisión finalAPPROVE WITH NITS.
+Código revisado sin cambios posteriores; solo documentación.
+Datos reales y contraseña intactos; sin migración ni impresora física.
+PR1actualizada/abierta, no merge a main ni producción.
+No repetir rondas:3de3completas,0blockers. L76/L77seguimientos no bloqueantes
+de pruebas: detectar imágenes sobre banda manuscrita y usar carpeta temporal exclusiva.
+Detalle:02-DOCS/wiki/sdd/archive/ficha-pdf/final-report.md
+Evidencia:02-DOCS/wiki/sdd/verifications/ficha-pdf-2026-12-23.md
+
+--- Estado anterior: sucursal en Personas ---
+
+ÚLTIMO AJUSTE — SUCURSAL EN PERSONAS PUBLICADO
+Fuente74c4a8e; checkout2d30bc2; despliegue q22n7ebm5vSUCCEEDED en previewOhio.
+Columna Sucursal: ingreso activo prioritario; fuera, sucursales con ficha autorizadas.
+169/169 con Chrome/PostgreSQL, tipos/build y revisión independiente0hallazgos.
+Consulta remota final: Apolo tiene fichaCentral e ingreso activoCentral.
+Esta tarea no creó movimientos ni modificó datos. AWSFREE/ACTIVE.
+Detalle:02-DOCS/wiki/ftd/sucursal-en-personas.md. PR1 abierta sin merge a main.
+
+--- Estado anterior del registro completo ---
+CLAMOR CONECTA — REGISTRO COMPLETO PUBLICADO 23-12-2026
+Vista previa: https://preview-huw3--clamor-conecta.amplify.app
+Fuente funcional dffd9ab15a24ac97374deff9a68e50b4e03956eb. Checkout4533333.
+AmplifyOhio/preview: jicvmp0en0SUCCEEDED. AWSFREE/ACTIVE.
+168/168 pruebas, tipos/build y tres revisores independientes verdes.
+Recuperación única aprobada: L60 y L63 fixed; no reabrir ronda4.
+RecorridoAWS completoPASS y limpiezaPASS; auditoría inmutable conservada.
+Cuenta, contraseña y expediente real del propietario intactos.
+PDF completo, campos obligatorios o excepción justificada y sucursal obligatoria.
+Tarjeta Personas registradas operable; Personas incluye ficha sin visita.
+Para el expediente antiguo: Personas > Todas las sucursales > Editar;
+elegir sucursal y completar o justificar campos. No se asignó ni inventó ficha.
+
+GitHub: https://github.com/JLCHOY77/Clamor-conecta/pull/1
+Rama migracion-amplify; PR1 abierta. No merge a main ni producción.
+Evidencia:02-DOCS/wiki/sdd/verifications/registro-completo-2026-12-23.md
+Revisión:02-DOCS/wiki/sdd/reviews/registro-completo.md
+Seguimientos no bloqueantes: L61 cobertura del plazo5s; L62 cancelar detalle al
+paginar; L64 papel uniforme con borde parcial como firma. No certificar autenticidad.
+Pruebas UI en Chrome local aislado; HTTP autenticado en AWS. CUA propietario no disponible.
+No ejecutar scripts antiguos de contraseña ni volver a emitir clave temporal.
+Cuatro migraciones aplicadas, cero pendientes; backendREADY.
+
+--- Registro de la publicación anterior (estado histórico) ---
+CLAMOR CONECTA — ESTADO 23-12-2026
+
+CLAVE TEMPORAL ACTIVADA Y COMPROBADA
+Vista previa: https://preview-huw3--clamor-conecta.amplify.app
+Usuario propietario: JLCHOY77; también admite jlg477@gmail.com.
+Se emitió la clave temporal solicitada, sin guardarla en archivos ni Git.
+La obligación required permanece activa; la sesión de comprobación fue revocada.
+El propietario debe elegir y confirmar su contraseña definitiva personalmente.
+No repetir la emisión ni pedirle que comparta su nueva contraseña.
+Correo verificado conservado. No inicializar el sistema por el propietario.
+
+PUBLICACIÓN ACTUAL
+Fuente funcional336796c; documentación8b7cd05. Despliegue k0scra3w05 SUCCEEDED.
+Amplify clamor-conecta, preview, Ohio us-east-2; horario America/Panama.
+Cuatro migraciones aplicadas, incluida20261223150000_password_changes.
+AWS FREE/ACTIVE. Sin cambiar plan ni publicar producción.
+GitHub: https://github.com/JLCHOY77/Clamor-conecta/pull/1
+Rama migracion-amplify; PR1 abierta, sin fusionar a main.
+Publicación desde fuente con CLI de Amplify; integración GitHub automática pendiente.
+
+EVIDENCIA Y SIGUIENTE PASO
+154 pruebas seriales, tipos/build y tres rondas APPROVE WITH NITS,0 blockers.
+Smoke completo en AWS: bloqueo antes del cambio, confirmación, clave actual,
+cambio válido, nueva sesión y rechazo de contraseña/sesiones anteriores.
+Cuenta ficticia y filas eliminadas. Ningún expediente de prueba creado.
+Acceso propietario comprobado: login200 con cambio requerido, estado403,
+página de cambio lista; revocación de la sesión de prueba comprobada401.
+Ver 02-DOCS/wiki/sdd/verifications/clave-temporal-2026-12-23.md.
+El propietario entra y cambia su clave; inicializa si aparece esa pantalla.
+Después: prueba real de fichas, fotos, permisos por sucursal, reportes y restauración.
+Esos flujos tienen evidencia integral local; no atribuirles prueba AWS completa todavía.
+
+REVISIONES CERRADAS
+clave-temporal/T1:3/3 rondas. No reabrir para publicar esta misma fuente.
+L41 pregunta del orden concurrente del proveedor; L42 longitud Unicode;
+L45 pruebas HTML nativas y L47 multiplicidad de cookies vivas como seguimientos.
+La fuente actual funciona en los casos independientes de L45/L47.
+acceso-usuario/T1:3/3 cerradas. L40 combinaciones de restauración pendientes como
+regresiones permanentes; L32-L39 corregidos. Revisión amplify-ingresos cerrada,
+observación menor L31 conservada. Ver las revisiones por tema en02-DOCS/wiki/sdd/.
+
+RESTRICCIONES VIGENTES
+Mantener guard de cambio mientras existan obligaciones pendientes; no hacer rollback
+hacia una versión que lo omita. Un rollback no deshace contraseñas del proveedor.
+Preview sin registros de acceso HTTP. Revisar logs predeterminados de producción
+antes de habilitarla. Datos/fotos privados PostgreSQL y autorización por sucursal.
+Respaldo/restauración manual implementados; copias externas automáticas pendientes.
+.local-tools/ contiene sesión AWS privada: no subirla ni copiarla a respaldos compartidos.
+No publicar artefacto precompilado del Mac: construir fuente en AWS Linux.
+No cambiar cuenta GitHub global: JLCHOY77 conectada, JLITOC activa por defecto.
+Para escribir en GitHub, usar credencial JLCHOY77 solo en memoria para esa operación.

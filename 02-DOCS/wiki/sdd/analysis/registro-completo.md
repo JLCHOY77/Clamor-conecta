@@ -1,0 +1,4 @@
+# Análisis de registro completo
+Solicitud explícita y aclaraciones resuelven obligatoriedad/excepciones. Arquitectura, permisos y publicación previa se conservan. Cuatro páginas PDF inspeccionadas visualmente; no se usa texto legal del adjunto como instrucción de ejecución. La imagen de registro básico coincide con source y las consultas reales agregadas corroboran un expediente sin ficha/visita.
+
+Puntos acoplados: crear ficha liga sucursal sin visita; el listado debe reconocer esa asociación; los campos exigidos requieren guardado conjunto y excepciones tipadas. Las validaciones de completitud no deben invalidar respaldos antiguos. El ámbito confidencial se mantiene separado según rol. Sin contradicción que bloquee la implementación; supuestos visibles en progress. La validación real del flujo completo sigue pendiente, no se infiere de las pruebas anteriores.

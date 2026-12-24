@@ -1,11 +1,23 @@
+import {login,logout} from './login';
+import {handlePasswordChange} from './password-change';
+import {handleRestoreUpload} from './restore-upload';
+import {readJson} from './request-json';
+import {getIntake} from './intakes';
+import {exportIntake} from './intake-export';
+import {registerMultipart} from './registration';
+import {withAuthRequest,mayInitialize} from './auth';
 import { identity, user, all, first, config, scope, json, errorResponse, checkOrigin, fail, admin, type Row } from './core';
 import { setup, action } from './actions';
 import { data, dashboard } from './queries';
 import { photo, createBackup, autoBackup, downloadBackup, restore } from './files';
 import { report } from './reports';
-export async function handle(req: Request): Promise<Response> {
+export function handle(req:Request):Promise<Response>{return withAuthRequest(req,()=>handleRequest(req));}
+async function handleRequest(req: Request): Promise<Response> {
     try {
         const url = new URL(req.url), path = url.pathname.replace(/\/$/, '');
+        if(path==='/api/login')return await login(req);
+        if(path==='/api/logout')return await logout(req);
+        if(path==='/api/password-change')return await handlePasswordChange(req);
         if (req.method === 'POST')
             checkOrigin(req);
         if (path === '/api/state') {
@@ -13,9 +25,11 @@ export async function handle(req: Request): Promise<Response> {
                 fail(405, 'Método no permitido.');
             const i = await identity();
             const initialized = await first("SELECT id FROM settings WHERE id='main'");
-            if (!initialized)
+            if (!initialized) {
+                if(!mayInitialize(i,process.env.CLAMOR_OWNER_EMAIL))fail(403,'La configuración inicial corresponde al propietario autorizado.');
                 return json({ needs_setup: true, user: null, identity: { email: i.email, name: i.displayName }, branches: [], settings: { timezone: 'America/Panama', retention_days: null }, last_backup: null });
-            const u = await user();
+            }
+            const u = await user(i);
             const s = scope(u, 'id');
             const branches = await all('SELECT id,name,address,description,active FROM branches WHERE ' + s.sql + ' ORDER BY name', s.args);
             await autoBackup(u);
@@ -26,17 +40,22 @@ export async function handle(req: Request): Promise<Response> {
             if (req.method !== 'POST')
                 fail(405, 'Método no permitido.');
             const i = await identity();
+            if(!mayInitialize(i,process.env.CLAMOR_OWNER_EMAIL))fail(403,'La configuración inicial corresponde al propietario autorizado.');
             if (await first("SELECT id FROM settings WHERE id='main'"))
                 fail(409, 'El sistema ya fue inicializado.');
-            const payload=await req.json();if(!payload||typeof payload!=='object'||Array.isArray(payload))fail(400,'Solicitud inválida.');return json(await setup(i, payload));
+            const payload=await readJson(req);if(!payload||typeof payload!=='object'||Array.isArray(payload))fail(400,'Solicitud inválida.');return json(await setup(i, payload));
         }
         const u = await user();
+        if(path.startsWith('/api/restore-upload/')&&req.method==='POST')return await handleRestoreUpload(req,u,path.slice('/api/restore-upload/'.length));
+        if(path==='/api/registration'&&req.method==='POST')return json(await registerMultipart(req,u));
+        if(path==='/api/intake'&&req.method==='GET')return json(await getIntake(u,url.searchParams));
+        if(path==='/api/intake/export'&&req.method==='GET')return await exportIntake(req,u);
         if (path === '/api/data' && req.method === 'GET')
             return json(await data(u, url.searchParams));
         if (path === '/api/dashboard' && req.method === 'GET')
             return json(await dashboard(u, url.searchParams));
         if (path === '/api/action' && req.method === 'POST') {
-            const body: Row = await req.json();
+            const body: Row = await readJson(req);
             if (!body || typeof body.action !== 'string' || typeof body.payload !== 'object' || body.payload === null || Array.isArray(body.payload))
                 fail(400, 'Solicitud inválida.');
             if (body.action === 'backup.create') {

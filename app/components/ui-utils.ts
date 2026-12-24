@@ -65,3 +65,46 @@ export function spanishError(error: unknown): string {
   }
   return error instanceof Error ? error.message : "No se pudo completar la solicitud. Inténtalo de nuevo.";
 }
+
+export async function prepareRegistrationPhoto(file:File):Promise<File> {
+ const maxInput=5*1024*1024, maxUpload=3*1024*1024;
+ if(!file.size||file.size>maxInput||!['image/jpeg','image/png','image/webp'].includes(file.type)){
+  throw new Error('Selecciona una imagen JPG, PNG o WebP de hasta 5 MB.');
+ }
+ if(file.size<=maxUpload)return file;
+ // Leave room for the form data and the hosting request envelope.
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ const view=new DataView(bytes.buffer), decoder=new TextDecoder();
+ const tag=(offset:number)=>decoder.decode(bytes.subarray(offset,offset+4));
+ const jpeg=file.type==='image/jpeg'&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+ const png=file.type==='image/png'&&view.getUint32(0)===0x89504e47&&view.getUint32(4)===0x0d0a1a0a;
+ const webp=file.type==='image/webp'&&tag(0)==='RIFF'&&tag(8)==='WEBP';
+ if(!jpeg&&!png&&!webp)throw new Error('No se pudo leer la fotografía.');
+ if(webp&&tag(12)==='VP8X'&&(bytes[20]&2))throw new Error('Selecciona una fotografía estática.');
+ if(png){
+  for(let offset=8;offset+12<=bytes.length;offset+=12+view.getUint32(offset)){
+   const kind=tag(offset+4);
+   if(kind==='acTL')throw new Error('Selecciona una fotografía estática.');
+   if(kind==='IDAT')break;
+  }
+ }
+ let bitmap:ImageBitmap;
+ try{bitmap=await createImageBitmap(file);}catch{throw new Error('No se pudo leer la fotografía.');}
+ try{
+  if(bitmap.width>4096||bitmap.height>4096)throw new Error('Reduce la fotografía a un máximo de 4096 píxeles por lado.');
+  const canvas=document.createElement('canvas');
+  const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+  canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const context=canvas.getContext('2d');
+  if(!context)throw new Error('No se pudo preparar la fotografía.');
+  context.fillStyle='white';
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  const reduced=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',0.82));
+  if(!reduced||reduced.type!=='image/jpeg'||!reduced.size||reduced.size>maxUpload){
+   throw new Error('No se pudo reducir la fotografía. Selecciona una imagen más pequeña.');
+  }
+  return new File([reduced],'fotografia.jpg',{type:'image/jpeg'});
+ }finally{bitmap.close();}
+}

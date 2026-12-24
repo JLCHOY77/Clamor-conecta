@@ -34,10 +34,12 @@ yarn-error.log*
 # Checkout-local tool state
 /.wrangler/
 /.sites-runtime/
+/.local-tools/
 
 # Workspace scaffolding and publication archives
 /.agents/
 /.codex/
+/.ecc/
 /outputs/
 /work/
 
@@ -46,3 +48,10 @@ yarn-error.log*
 
 # Publish documented example only
 !.env.example
+/.amplify/
+
+# Herramientas locales y entregas históricas; el clon usa .rsc.json.
+/.rsc/
+/ENTREGA/
+/.aws/
+*.key

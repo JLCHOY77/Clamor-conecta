@@ -1,111 +1,118 @@
 # Clamor Conecta — Clamor en el Barrio Panamá
 
-Aplicación web en español para guardar expedientes con fotografía y controlar ingresos, salidas y reingresos por sucursal. Cada cédula tiene un único expediente; cada visita conserva su propio ingreso y salida.
+Aplicación web en español para expedientes con fotografía, fichas de ingreso y visitas por sucursal. Cada cédula tiene un expediente único. Cada visita conserva su ingreso y salida.
 
-## Acceso y primera puesta en marcha
+## Estado del proyecto — 23 de diciembre de 2026
 
-1. Abre la dirección privada entregada con la aplicación e inicia sesión con tu cuenta ChatGPT.
-2. El propietario debe realizar la primera configuración antes de compartir acceso. Pulsa **Inicializar mi sistema**. Esta acción crea tu usuario administrador y las sucursales Central, San Miguelito, Chorrera y Chiriquí.
-3. En Administración, revisa las sucursales y crea los usuarios por su dirección de correo, rol y sucursales autorizadas.
-4. Para que otra persona entre, también debe tener acceso al Site privado desde la configuración de uso compartido de la plataforma. Invitarla dentro de la aplicación no comparte automáticamente el Site.
-5. El usuario debe iniciar sesión en ChatGPT con el mismo correo que registró el administrador. No existe registro público de operadores.
+La [vista previa de Clamor Conecta](https://preview-huw3--clamor-conecta.amplify.app) está publicada en **AWS Amplify Gen 3**, con **Next.js, PostgreSQL17 y Better Auth** mediante el SDK oficial. AWS construyó el código para Linux y aplicó las dos migraciones. Se comprobaron el inicio y cierre de sesión reales, la conexión PostgreSQL y el rechazo de acceso sin autorización.
 
-La autenticación, el cambio de contraseña, la recuperación de cuenta y el cierre de las sesiones de ChatGPT pertenecen al proveedor. La aplicación no almacena contraseñas locales. Sus roles y permisos por sucursal se consultan en el servidor en cada petición: desactivar una cuenta impide que siga usando la aplicación aunque conserve una sesión del proveedor.
+Región **Ohio (`us-east-2`)**; horario **`America/Panama`**. El código está publicado en [la revisión1 de GitHub](https://github.com/JLCHOY77/Clamor-conecta/pull/1). Este despliegue se envió desde fuente mediante la CLI de Amplify; la integración de despliegue automático desde GitHub no está conectada. Producción no tiene despliegue activo y la cuenta AWS conserva FREE/ACTIVE.
 
-No hay personas ficticias precargadas en producción. La cuenta de prueba local es únicamente una simulación del entorno de desarrollo.
+La cuenta propietaria está creada. AWS aceptó enviar los enlaces de verificación y establecimiento de contraseña. Falta que el propietario confirme su correo, entre e inicialice el sistema. Las pruebas de fotos, fichas y restauración aprobaron localmente; su recorrido completo en AWS sigue pendiente de esa inicialización. Consulta la [evidencia de vista previa](02-DOCS/wiki/sdd/verifications/preview-amplify-2026-12-23.md).
+
+Consulta la [especificación aprobada](02-DOCS/wiki/sdd/specs/amplify-ingresos.md), el [plan de implementación](02-DOCS/wiki/sdd/plans/amplify-ingresos.md) y el [registro de migración](02-DOCS/wiki/ftd/migracion-amplify.md). Los archivos históricos de D1/R2/Sites no son el procedimiento de ejecución ni publicación actual.
+
+ECC está instalado localmente para Codex junto a RSC. Sus guías no autorizan despliegues ni cambios globales. Consulta [la integración de ECC](.codex/ECC.md) y [su instalación](02-DOCS/wiki/ftd/instalacion-ecc.md). Los componentes locales ignorados por Git no aparecen automáticamente en un clon.
+
+## Acceso y primera configuración
+
+1. Configura el backend autorizado de Amplify y sus variables de servidor y cliente. El correo propietario del servidor es `CLAMOR_OWNER_EMAIL=jlg477@gmail.com`.
+2. Prepara esa cuenta en el proveedor de autenticación y verifica su correo. Solo esa identidad verificada puede inicializar el sistema vacío; conocer el correo no concede acceso.
+3. Entra por `/login` con correo y contraseña. **Inicializar mi sistema** crea el administrador y las sucursales Central, San Miguelito, Chorrera y Chiriquí.
+4. El administrador crea las demás cuentas desde Administración, asignando rol y sucursales. No existe registro público. El servidor vincula la cuenta de acceso con el usuario de la aplicación.
+5. Cada usuario usa la recuperación de contraseña en `/login` para establecer o recuperar su clave. El envío real de mensajes y los destinos permitidos deben configurarse y probarse en el proveedor antes de habilitar usuarios.
+
+Las contraseñas y sesiones pertenecen al servicio de autenticación. La aplicación consulta rol, estado y permisos por sucursal en cada petición. Desactivar una cuenta revoca su acceso a datos aunque conserve una sesión. No hay identidades simuladas habilitadas en la aplicación de desarrollo ni personas ficticias precargadas: las simulaciones existen exclusivamente en las pruebas.
 
 ## Uso diario
 
-### Crear un expediente
+### Expediente y fotografía
 
-En Personas, elige registrar una persona. Completa nombre, apellido, cédula y ocupación. Introduce fecha de nacimiento para calcular la edad o una edad declarada si no conoces la fecha. Si solo registras edad, el sistema conserva cuándo se declaró; no inventa una fecha de nacimiento.
+En Personas, registra nombre, apellido, cédula y ocupación. Usa fecha de nacimiento para calcular edad o edad declarada si no conoces la fecha; el sistema conserva cuándo se declaró y no inventa una fecha.
 
-La fotografía es opcional. Puedes elegir un JPG, PNG o WebP estático de hasta 5 MB, con un máximo de 4096 píxeles por lado y 16 megapíxeles. El contenido y la estructura de la imagen se validan antes de guardarla. En dispositivos compatibles puedes tomarla con la cámara. Si la cámara no está disponible, carga un archivo. Revisa la imagen antes de guardar.
+La fotografía es opcional. Se admiten JPG, PNG o WebP estáticos de hasta **5 MiB**, máximo 4096 píxeles por lado y 16 megapíxeles. El servidor valida, recodifica, elimina metadatos y reduce la imagen a **400 KiB como máximo**. Conserva el formato admitido y guarda los bytes privados en PostgreSQL. Una carga inválida no sustituye la foto anterior. En equipos compatibles se puede usar la cámara; también se puede seleccionar un archivo.
 
-La cédula se muestra como la escribiste, pero la comparación de duplicados ignora espacios, guiones y mayúsculas. Si ya existe, abre el expediente encontrado para registrar otra visita.
+La cédula se muestra como se escribió; la detección de duplicados ignora espacios, guiones y mayúsculas. Si existe, utiliza ese expediente.
 
-### Registrar ingreso y salida
+### Ficha de ingreso
 
-Busca a la persona por nombre, apellido o cédula. Selecciona **Registrar ingreso**, elige la sucursal y confirma. La fecha y hora automáticas vienen del servidor.
+Desde el detalle de la persona, abre **Ficha de ingreso** y selecciona una sucursal autorizada. La ficha general reúne los campos del documento de ingreso: información personal adicional, familia, ubicación, contacto, trabajo, compromiso y firmas. Cada persona puede tener una ficha por sucursal; sus visitas siguen siendo registros separados.
 
-Para la salida, abre Personas presentes o su expediente y selecciona **Registrar salida**. Verifica la persona y la sucursal antes de confirmar.
+Administradores y operadores autorizados pueden editar la ficha general. El rol Consulta solo lee. Los antecedentes confidenciales están separados: los consultan administradores y responsables con autorización expresa para esa sucursal; inicialmente solo el administrador los edita. Asignar una sucursal no concede por sí solo acceso confidencial. Ese permiso se administra con una casilla adicional y se revoca inmediatamente en servidor.
 
-Cuando regrese, vuelve a registrar un ingreso desde su mismo expediente. No crees otra persona. Cada visita queda en el historial.
+Las firmas se capturan como imagen, dibujando o cargando PNG. La captura no certifica identidad ni otorga validez legal por sí sola. Los datos confidenciales y firmas no se incluyen en reportes generales; sí forman parte del respaldo integral reservado a administradores.
 
-Solo puede existir un ingreso abierto por persona en todo el sistema. Para cambiarla de sucursal, registra su salida del origen y después su ingreso en el destino. Una sucursal desactivada no admite nuevos ingresos, pero permite cerrar visitas pendientes.
+### Ingresos y salidas
 
-### Correcciones y anulaciones
+Busca por nombre, apellido o cédula. Selecciona **Registrar ingreso**, elige sucursal y confirma. La hora automática viene del servidor. Para salir, utiliza Personas presentes o el expediente y confirma persona y sucursal. En un reingreso se utiliza el mismo expediente.
 
-Solo un administrador puede registrar fechas históricas, corregir o anular visitas. Debe indicar el motivo. El historial de auditoría conserva la acción y los datos anteriores y posteriores. Anular no elimina el registro; lo excluye de los totales normales.
+Solo puede existir una visita abierta por persona en todo el sistema, incluso ante peticiones simultáneas. Para cambiar de sucursal, registra primero la salida. Una sucursal desactivada impide nuevos ingresos pero permite cerrar visitas pendientes.
 
-No se pueden introducir visitas futuras, salidas anteriores al ingreso o intervalos de una misma persona que se superpongan.
+Solo el administrador puede introducir fechas históricas, corregir o anular visitas, con motivo obligatorio. La auditoría conserva antes y después y no permite edición ni borrado. Anular conserva el registro y lo excluye de totales normales. Se rechazan fechas futuras, salidas anteriores e intervalos superpuestos.
 
-### Roles
+### Roles, panel y reportes
 
 | Rol | Permisos |
 | --- | --- |
-| Administrador | Todas las sucursales; expedientes, visitas, correcciones, usuarios, reportes, auditoría y copias. |
-| Operador | Expedientes compartidos y movimientos de sus sucursales; registra ingresos y salidas con hora automática. |
-| Consulta | Lectura de expedientes y movimientos de sus sucursales; no modifica información. |
+| Administrador | Todas las sucursales, usuarios, fichas confidenciales, correcciones, auditoría y copias. |
+| Operador | Expedientes compartidos y ficha general; movimientos de sus sucursales con hora automática. |
+| Consulta | Lectura de expedientes y movimientos permitidos de sus sucursales. |
 
-La exportación requiere permiso específico o rol administrador. El último administrador activo no puede desactivarse ni degradarse.
+La exportación requiere permiso específico o rol administrador. El último administrador activo no puede desactivarse ni degradarse. La consulta de movimientos y presencia está limitada por sucursal: una visita histórica autorizada no revela la presencia actual en otra sucursal.
 
-Los expedientes son compartidos para evitar duplicaciones. El detalle de los movimientos está restringido por sucursal. La alerta de un ingreso abierto en otra sucursal permite identificar el bloqueo sin habilitar su modificación.
+El panel cuenta presentes y eventos del día en `America/Panama`. Los reportes incluyen personas, presentes, ingresos, salidas, historial, totales por sucursal, resumen diario y anulaciones para administradores. Excel y PDF respetan filtros y permisos; las cédulas se conservan como texto. La política de conservación en días no borra datos automáticamente.
 
-### Panel y reportes
+## Copias y restauración
 
-El panel muestra las personas presentes y los eventos de ingreso y salida del día, aplicando la zona horaria configurada. Los filtros permiten seleccionar sucursal, estado y fechas.
+Las copias contienen datos personales, fotos, fichas y antecedentes confidenciales. Restringe su descarga y custódialas fuera del sistema original.
 
-Los reportes incluyen personas, presentes, ingresos, salidas, historial individual, totales por sucursal, resumen diario y anulaciones para administradores. Elige filtros antes de exportar a Excel o PDF. Las exportaciones respetan permisos y conservan las cédulas como texto.
+- Administración permite **generar y descargar** un respaldo JSON integral. Preparar la descarga no significa que el archivo se haya guardado externamente. La fecha visible corresponde a la última copia generada.
+- **No hay copia automática externa habilitada.** El destino y la programación siguen pendientes de decisión. No se presenta una copia dentro de la misma base como protección externa.
+- La restauración requiere administrador, motivo y un sistema sin personas registradas. No sustituye una base con expedientes.
+- La interfaz admite hasta **128 MiB**, 500 personas, 2.000 visitas, 5.000 fichas y 500 fotos. La descarga y restauración necesitan memoria proporcional al archivo. Volúmenes mayores requieren un procedimiento administrado adicional.
+- Se valida formato, integridad, relaciones, imágenes y coherencia temporal antes de aceptar. La importación es transaccional: un fallo no deja registros parciales.
+- Se conserva la identidad del administrador actual y la auditoría existente. Las demás cuentas quedan **inactivas**, sin exportación ni permisos confidenciales activos. Se conservan sus asignaciones de sucursal para revisión; el administrador debe reactivar cada cuenta y conceder expresamente sus permisos.
 
-La zona horaria inicial es **America/Panama**. Las horas se almacenan de manera consistente y se muestran en formato de 24 horas. La configuración de conservación expresa una política en días; no borra información automáticamente.
-
-## Copias de seguridad
-
-Las copias contienen datos personales y fotografías. Guárdalas en un lugar privado y limita quién puede descargarlas.
-
-- Desde Administración, el administrador puede solicitar una copia y descargarla.
-- La aplicación genera una copia automática diaria al recibir actividad autenticada. **No equivale a una tarea programada a una hora fija:** si no hay uso, no se dispara una copia nueva.
-- Los datos y archivos alojados persisten en D1 y R2, separados del almacenamiento del navegador.
-- Antes de una restauración, conserva una copia independiente del estado actual. La interfaz solo permite restaurar en un sistema sin personas registradas, después de iniciar sesión como administrador. No reemplaza una base que ya contiene expedientes.
-- La copia descargable incorpora todas las fotografías mediante una descarga por bloques; el navegador necesita memoria suficiente para guardar el archivo. El respaldo completo también permanece almacenado en R2.
-- La restauración desde la interfaz admite un archivo JSON de hasta 30 MB, 500 personas y 2.000 visitas. Conserva el administrador actual y la auditoría existente; importa los expedientes, visitas, fotografías, asignaciones, configuración y auditoría respaldadas. Las fotografías y los datos se verifican mediante SHA-256 antes de aceptar la copia.
-- Esta entrega no incluye una herramienta de recuperación masiva para bases o fotografías que superen esos límites. Para ese volumen se necesita preparar una restauración administrada específica antes de depender de esta vía de recuperación.
-
-Puedes verificar un JSON descargado sin modificar la aplicación:
+Para una comprobación adicional sin subir ni modificar datos, ejecuta el verificador local con la ruta del archivo:
 
 ```sh
 node scripts/backup-verify.mjs /ruta/respaldo.json
 ```
 
-La comprobación revisa integridad de datos y fotografías, referencias y visitas superpuestas. No sube el archivo a ningún servicio. Guarda una copia original antes de manipularlo.
-
-Para un horario fijo independiente del uso se necesita configurar un ejecutor externo autorizado o un servicio de programación de la plataforma; esta entrega no asume un servicio externo ni incorpora credenciales. No expongas un endpoint sin autenticación para automatizar copias.
+Este verificador conserva comprobaciones del formato anterior: revisa integridad y referencias básicas, pero no valida los campos de las fichas nuevas. No acredita por sí solo que un respaldo actual sea restaurable. El servidor sí valida las fichas; prueba la restauración completa en un entorno separado.
 
 ## Desarrollo local
 
-Requisitos: Node.js 22.13 o superior, npm y Git. La aplicación usa React/Vinext, una base relacional D1 y almacenamiento privado R2. No requiere crear cuentas de servicios externos para la vista local.
+Requisitos: **Node.js24 o superior**, npm, Git y PostgreSQL17 dedicado en este equipo. El código utiliza Next.js y el conector PostgreSQL de Amplify en la nube. Las pruebas levantan bases efímeras con `embedded-postgres`; no usan datos de producción.
 
-Desde esta carpeta:
+Instala las dependencias y copia el ejemplo de configuración a un archivo local ignorado por Git:
 
 ```sh
 npm ci
-npm run setup:local
+cp .env.example .env.local
 ```
 
-`setup:local` construye la aplicación y aplica únicamente las migraciones pendientes mediante el registro de migraciones de Wrangler. No es necesario generar migraciones nuevas durante la instalación. El directorio `.wrangler/state` conserva la base y los archivos locales; no lo borres si necesitas esos datos.
+Edita `.env.local` con la conexión de tu base local y la configuración del backend de autenticación autorizado. No publiques este archivo. Las variables `NEXT_PUBLIC_` solo admiten la URL y la clave publicable del backend, nunca contraseñas ni credenciales IAM.
 
-Inicia el desarrollo:
+Para preparar únicamente el esquema local, este comando carga el archivo de entorno y ejecuta las migraciones:
+
+```sh
+node --env-file=.env.local scripts/prepare-local.mjs
+```
+
+`npm run setup:local` ejecuta el mismo preparador y carga `.env.local` si existe. El script solo acepta conexiones PostgreSQL a **127.0.0.1 o ::1**, sin parámetros alternativos, y rechaza un contexto de despliegue Amplify. No contacta servicios cloud. Utiliza una base dedicada: crea los esquemas locales y, si faltan, los roles sin login `anon` y `authenticated` que requieren las migraciones. La cuenta local necesita permisos para esas operaciones y la extensión `btree_gist`.
+
+Las migraciones de `migrations/` y su registro `private.local_schema_migrations` se aplican en una transacción. Un bloqueo coordina ejecuciones simultáneas; las sumas de integridad detectan archivos aplicados que hayan cambiado. No edites ni borres migraciones aplicadas. Si una base existente fue creada fuera de este registro, usa una base local nueva o un procedimiento de adopción revisado; el script no marca tablas existentes como migradas.
+
+Inicia Next.js con:
 
 ```sh
 npm run dev
 ```
 
-Abre la dirección de loopback que aparezca en la terminal, normalmente `http://localhost:5173`. El entorno portable simula el inicio de sesión solo en desarrollo y en loopback. Usa `/signin-with-chatgpt?return_to=/` para entrar con la cuenta de prueba local. Esa simulación no se incluye en producción.
+Abre la dirección local indicada, normalmente `http://127.0.0.1:3000`. Preparar la base no crea un servicio de autenticación: el acceso real requiere el backend autorizado, correo verificado y variables correspondientes. No hay un acceso de prueba que omita la autenticación.
 
-La base local y la alojada son diferentes. Las pruebas no escriben en producción y no requieren datos personales reales.
-
-### Comprobaciones
+Para comprobar el código sin publicar:
 
 ```sh
 npm test
@@ -113,33 +120,48 @@ npm run typecheck
 npm run build
 ```
 
-Las pruebas usan bases temporales, no la base de trabajo. Consulta el resultado de cada comprobación antes de publicar.
+Las pruebas PostgreSQL necesitan poder abrir puertos locales. `npm run build` compila Next.js. `npm run build:amplify` prepara el artefacto del adaptador de Amplify; no prueba por sí solo un despliegue. La configuración de Drizzle genera propuestas SQL en `migrations/generated/`: revisa y añade las migraciones finales en `migrations/`, conservando restricciones, permisos y disparadores escritos a mano.
 
-## Publicación
+## Publicación en Amplify
 
-El archivo `.openai/hosting.json` identifica el Site y sus recursos. Conserva su identificador cuando publiques una versión nueva. No cambies la audiencia privada sin una decisión expresa del propietario.
+`amplify.jsonc` configura la instalación, compilación del adaptador y autenticación sin registro público. El backend administrado usa el conector de Amplify y el rol del servidor; no configures `CLAMOR_DATABASE_URL` en AWS. Define el propietario en variables del servidor y configura las URLs, claves publicables, correo y destinos de recuperación autorizados.
 
-El procedimiento Sites prepara una versión del código, aplica las migraciones pendientes y publica el Worker. Los recursos declarados D1 y R2 se conectan en el alojamiento. No copies credenciales en el repositorio, en el navegador ni en el manifiesto.
-
-Las migraciones aplicadas son inmutables. Para cambios de esquema posteriores, agrega una migración nueva y verifica primero una copia local.
+La vista previa aprobó migraciones, construcción Linux, sesión real y rechazo de acceso no autorizado. Tras inicializar el propietario, quedan las comprobaciones completas de permisos por sucursal, fotos, fichas, reportes y restauración en AWS. `.amplifyignore` excluye credenciales, documentos, respaldos y la configuración histórica de Vite. La integración automática de GitHub y producción siguen pendientes; no reutilices el procedimiento histórico de Sites/D1/R2.
 
 ## Seguridad operativa
 
-- Mantén el Site privado y completa su configuración antes de otorgar acceso a terceros.
-- Revisa los correos y asignaciones al crear usuarios.
-- Las fotos no utilizan enlaces públicos permanentes.
-- Desactiva a los usuarios que ya no necesitan acceso.
-- Conserva las copias fuera del equipo o cuenta que protege el original y prueba periódicamente una restauración en un entorno separado.
-- No envíes copias ni datos personales a un repositorio Git.
+- Completa la configuración del propietario antes de conceder acceso.
+- Revisa correo, rol, sucursales y permiso confidencial al crear o modificar cuentas.
+- Desactiva las cuentas que ya no necesitan acceso.
+- Las fotos se sirven con autenticación y sin enlaces públicos permanentes.
+- Guarda copias fuera del sistema y prueba la restauración periódicamente en un destino separado.
+- No guardes copias, datos personales, credenciales ni archivos `.env.local` en Git.
 
 ## Estructura
 
-- `app/`: interfaz y rutas de la aplicación.
-- `lib/server/`: reglas, autorización, reportes y almacenamiento.
-- `db/schema.ts` y `drizzle/`: modelo y migraciones.
-- `tests/`: comprobaciones reproducibles.
-- `.openai/hosting.json`: identidad y recursos del Site.
-- `API-CONTRACT.md`: contrato de las operaciones para mantenimiento.
+- `app/`: interfaz Next.js, acceso y rutas.
+- `lib/server/`: autorización, reglas, fichas, reportes y fotos/copias.
+- `db/schema.ts`, `db/postgres.ts` y `migrations/`: modelo, adaptador y migraciones PostgreSQL.
+- `lib/intake-fields.ts`: campos tipados de la ficha de ingreso.
+- `tests/`: pruebas con bases temporales y fronteras externas simuladas.
+- `amplify.jsonc`: preparación del despliegue y autenticación.
+- `API-CONTRACT.md`: contrato de mantenimiento.
 
 ## Identidad visual
-Nombre: Clamor Conecta. Logo original proporcionado por Clamor en el Barrio Panamá, sin alteraciones. Colores de marca: rojo #BD2229, blanco y carbón #242124. Los colores de estado conservan su significado.
+
+Nombre: **Clamor Conecta**. Logo original proporcionado por Clamor en el Barrio Panamá, sin alteraciones. Colores: rojo `#BD2229`, blanco y carbón `#242124`. Los colores de estado conservan su significado.
+
+### Antes de habilitar recuperación de contraseña en producción
+
+La página de acceso usa `Referrer-Policy: no-referrer` y retira el token de recuperación de la dirección visible. El proveedor añade ese token a la consulta del enlace, por lo que los registros de acceso del alojamiento deben permanecer desactivados. La auditoría funcional de la aplicación continúa en PostgreSQL.
+
+En la configuración autorizada del entorno, este comando desactiva la entrega de registros HTTP a CloudWatch y S3. Preview ya se comprobó sin entrega de logs de acceso antes de solicitar enlaces reales. Producción conserva el valor predeterminado de CloudWatch5% y necesita esta corrección antes de habilitar acceso real; todavía no se ha modificado ni publicado producción.
+
+```sh
+bash 01-TOOLS/AWS/aws.sh amplifygen3 logs edit --env production --access-log-cwl-sampling-rate 0 --access-log-s3-sampling-rate 0
+bash 01-TOOLS/AWS/aws.sh amplifygen3 logs-config get --env production
+```
+
+Las tasas cero deben confirmarse antes de probar enlaces reales. AWS indica que un cambio puede tardar hasta tres minutos en aplicarse. [Configuración oficial de registros](https://docs.aws.amazon.com/amplify/latest/userguide/using-access-logs.html).
+
+La restauración de archivos grandes se carga en fragmentos de 1 MiB, por debajo del límite HTTP del alojamiento. Los fragmentos se guardan temporalmente en tablas privadas, pertenecen al administrador que inicia la carga y caducan a los treinta minutos. La limpieza se ejecuta con la siguiente operación de carga autorizada. No son una copia de seguridad externa; una restauración fallida no modifica expedientes. Una carga interrumpida sin identificador recuperable exige esperar su caducidad antes de iniciar otra.
