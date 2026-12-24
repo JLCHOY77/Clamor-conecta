@@ -9,7 +9,7 @@ Fecha: 2026-12-24. Base de preparación: 1e28f2744f7bec92a19b173bcb1c118d756a1c7
 - [ ] T5: acceso del propietario confirmado.
 
 ## Decision queue
-- P1 blocking: autorización del estreno de producción con su alcance final. Preparación independiente sigue autorizada. No implica permiso para cambiar a pago ni merge a main.
+- P1 resuelto 2026-12-24: el usuario respondió «si, aprobado» al estreno con cuatro sucursales, sin personas de prueba, JLCHOY77 y contraseña nueva privada, conservando preview y plan actual. Publicación e inicialización autorizadas; no implica permiso para cambiar a pago ni merge a main.
 - P2 review-after: producción limpia con cuatro sucursales; Apolo Creed se conserva en preview. Base: constitución sin ejemplos y solicitud de ejemplo explícita.
 - P3 review-after: usar dominio asignado por Amplify y respaldo manual. No hay destino de copia automática ni servicio pagado contratado.
 
@@ -26,4 +26,4 @@ Head funcional 384e66d22d4e5c02df19bd8b9957f59191e6571d. [Revisión independient
 ## Calificación AWS completada
 Despliegue preview 5hicp1k51v SUCCEEDED desde checkout deefe9da50d508a0a5a6a2457fdd00e1a55b0e1f, con el mismo código funcional revisado. Página HTTP 200, ocho activos JavaScript y controles PDF/impresión con su CSS de encabezado publicados. Backend READY; cuatro migraciones aplicadas, cero pendientes, sin drift comunicado. Conteos después: 1 persona, 1 visita, 4 sucursales, 1 usuario activo, 1 ficha; coinciden con el inventario inicial. FREE/ACTIVE confirmado después. Producción mantiene URL «-», sin despliegue. No se repitió acceso autenticado del propietario ni se exportó su ficha.
 
-Siguiente decisión P1: aprobar publicación limpia con cuatro sucursales, cuenta JLCHOY77 independiente y contraseña privada nueva. El procedimiento está listo; ninguna credencial temporal anterior debe reutilizarse.
+Ejecución T4/T5 autorizada por el usuario. Se verifica nuevamente el estado de AWS antes de configurar y desplegar. Ninguna credencial temporal anterior debe reutilizarse.

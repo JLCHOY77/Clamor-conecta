@@ -5,7 +5,7 @@ slug: produccion-amplify
 status: planned
 branch: migracion-amplify
 timestamp: 2026-12-24T15:00:00Z
-approval: preparación en modo automático vigente; publicación pendiente del alcance final
+approval: preparación automática y publicación del alcance final aprobada expresamente el 2026-12-24
 ---
 # Clamor Conecta en producción
 
@@ -61,7 +61,7 @@ Nuevas pantallas, cambios de ficha, dominio propio, pagos, automatización de co
 - **suposición tomada** — review-after: estreno limpio con las cuatro sucursales originales; base: constitución sin ejemplos en producción y expediente de prueba explícitamente solicitado. Cualquier traslado de datos requiere un alcance distinto y no se ejecuta por inferencia.
 - **suposición tomada** — review-after: enlace de Amplify, sin dominio adquirido; conserva la arquitectura elegida.
 - **decisión diferida** — destino de copias automáticas y plan pagado; se mantiene copia manual y límites gratuitos.
-- **pregunta abierta** — blocking: aprobación del alcance final para activar producción. No impide preparar, corregir ni verificar localmente.
+- **decisión resuelta** — el 2026-12-24 el usuario aprobó expresamente el alcance final para activar producción con cuatro sucursales, sin personas de prueba, JLCHOY77 y contraseña privada nueva, manteniendo preview y plan actual.
 
 ## Clarifications
 2026-12-24: revisión de las cinco categorías de clarify. Actor y permisos heredados; referencia visual aprobada; estado vacío especificado; preview preservado; comprobaciones ejecutables; prestaciones adyacentes excluidas. AWS confirma que los nuevos entornos no copian filas ni usuarios. Cuenta FREE/ACTIVE comprobada en vivo. Producción aún no tiene rama de backend, variables ni despliegue.

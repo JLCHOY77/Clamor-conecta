@@ -1,5 +1,5 @@
 # Estreno de producción — procedimiento preparado
-Fecha: 2026-12-24. Estado: pendiente de aprobación y ejecución. Este documento no acredita un despliegue realizado.
+Fecha: 2026-12-24. Estado: alcance aprobado expresamente por el usuario («si, aprobado»); ejecución en curso. Este encabezado no acredita un despliegue realizado.
 
 ## Alcance para aprobar
 Publicar Clamor Conecta en el entorno production de la aplicación existente, en Ohio. Mantener preview con su ejemplo. Estrenar producción sin personas ni movimientos, con Central, San Miguelito, Chorrera y Chiriquí. Cuenta propietaria: jlg477@gmail.com / JLCHOY77; establecer una contraseña privada nueva. Mantener el plan actual, sin dominio comprado, sin merge a main y sin copias automáticas externas.
@@ -46,7 +46,7 @@ El plan Basic no incluye restauración puntual administrada y puede pausar un ba
 Si falla el primer despliegue, no hay versión productiva anterior a la que volver: conservar preview, resolver el fallo y repetir sobre el mismo entorno, sin eliminar el backend. Si se publica pero el acceso falla, no anunciar el estreno operativo. Tras futuras versiones, volver al despliegue anterior revierte código, no los datos; una restauración de datos requiere su propio respaldo y alcance aprobado.
 
 ## Entrega pendiente
-- [ ] aprobación del alcance final
+- [x] aprobación del alcance final: «si, aprobado», 2026-12-24
 - [ ] variables y registros leídos de vuelta
 - [ ] despliegue SUCCEEDED y URL vigente
 - [ ] backend y migraciones correctos
