@@ -5,13 +5,14 @@ Fecha: 2026-12-24. Base de preparación: 1e28f2744f7bec92a19b173bcb1c118d756a1c7
 - [x] Comprobación base: 183 pruebas, 183 pasan, 0 fallan; typecheck y build:amplify correctos.
 - [x] T2: dependencias corregidas, 183/183 pruebas, tipos y build correctos. Auditoría: 0 críticos; revisión independiente APPROVE, 0 hallazgos en ronda 1. Preview AWS 5hicp1k51v SUCCEEDED; lectura pública y conteos posteriores correctos. Lint global no aprobado, limitación documentada.
 - [x] T3: [procedimiento concreto de publicación y recuperación](../releases/produccion-amplify.md), sin ejecutarlo.
-- [ ] T4: producción publicada y verificada.
-- [ ] T5: acceso del propietario confirmado.
+- [ ] T4: despliegue productivo SUCCEEDED y backend READY; ajuste HTTP/WAF pendiente de autorización específica solicitada por revisión automática.
+- [ ] T5: cuenta propietaria y acceso autenticado comprobados; enlace para establecer contraseña privada pendiente del ajuste de registros. Elección de contraseña e ingreso personal del propietario no confirmados.
 
 ## Decision queue
 - P1 resuelto 2026-12-24: el usuario respondió «si, aprobado» al estreno con cuatro sucursales, sin personas de prueba, JLCHOY77 y contraseña nueva privada, conservando preview y plan actual. Publicación e inicialización autorizadas; no implica permiso para cambiar a pago ni merge a main.
 - P2 review-after: producción limpia con cuatro sucursales; Apolo Creed se conserva en preview. Base: constitución sin ejemplos y solicitud de ejemplo explícita.
 - P3 review-after: usar dominio asignado por Amplify y respaldo manual. No hay destino de copia automática ni servicio pagado contratado.
+- P4 blocking: la revisión automática rechazó desactivar registros HTTP/WAF por reducción de monitoreo y falta de autorización específica. Se solicitó al usuario mediante pregunta asíncrona; no se reintentó ni se alteraron esos registros. Se mantiene pendiente el envío del enlace privado de contraseña.
 
 ## Evidencia inicial
 - `/private/tmp/clamor-production-checks.log`: suite base y compilación.
@@ -27,3 +28,12 @@ Head funcional 384e66d22d4e5c02df19bd8b9957f59191e6571d. [Revisión independient
 Despliegue preview 5hicp1k51v SUCCEEDED desde checkout deefe9da50d508a0a5a6a2457fdd00e1a55b0e1f, con el mismo código funcional revisado. Página HTTP 200, ocho activos JavaScript y controles PDF/impresión con su CSS de encabezado publicados. Backend READY; cuatro migraciones aplicadas, cero pendientes, sin drift comunicado. Conteos después: 1 persona, 1 visita, 4 sucursales, 1 usuario activo, 1 ficha; coinciden con el inventario inicial. FREE/ACTIVE confirmado después. Producción mantiene URL «-», sin despliegue. No se repitió acceso autenticado del propietario ni se exportó su ficha.
 
 Ejecución T4/T5 autorizada por el usuario. Se verifica nuevamente el estado de AWS antes de configurar y desplegar. Ninguna credencial temporal anterior debe reutilizarse.
+
+## Producción publicada e inicializada
+2026-12-24: aprobación registrada en d8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2. Variables del propietario configuradas y comparadas con los valores autorizados sin exponer otras variables. Despliegue n38ynpiwka SUCCEEDED; activo en https://clamor-conecta.amplify.app. Cuatro migraciones aplicadas, cero pendientes; backend READY; entorno SCOPED y plan FREE/ACTIVE después.
+
+El proveedor de preview confirmó EmailVerified=true para el correo propietario ya confirmado anteriormente por el usuario. Con esta evidencia y la aprobación del alta se creó una cuenta nueva verificada en production, contraseña aleatoria únicamente en memoria y sin copiar credenciales de preview. El script operativo comprobó producción sin cuentas/datos antes de crearla. Inicio real mediante /api/login con JLCHOY77; /api/setup creó administrador y cuatro sucursales; /api/state confirmó rol/alias/sucursales. La sesión de comprobación fue revocada y devolvió 401 después del cierre.
+
+Conteos posteriores: producción 0 personas, 0 visitas, 4 sucursales, 1 usuario activo, 0 fichas. Preview conserva 1 persona, 1 visita, 4 sucursales, 1 usuario activo y 1 ficha. Login/logo productivos HTTP200, marca y no-referrer correctos.
+
+No reejecutar .local-tools/bootstrap-production-owner.mjs: la cuenta ya existe y la contraseña aleatoria de provisión no se conservó. El siguiente paso, después de resolver P4, es solicitar el enlace mediante .local-tools/send-production-password-link.mjs; no enviarlo mientras su comprobación de registros no pase. El usuario elegirá su contraseña personalmente. No hay clave genérica para comunicar.

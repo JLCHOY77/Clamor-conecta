@@ -1,5 +1,5 @@
 # Estreno de producción — procedimiento preparado
-Fecha: 2026-12-24. Estado: alcance aprobado expresamente por el usuario («si, aprobado»); ejecución en curso. Este encabezado no acredita un despliegue realizado.
+Fecha: 2026-12-24. Publicación n38ynpiwka SUCCEEDED desde d8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2. URL: https://clamor-conecta.amplify.app. Cuenta y cuatro sucursales inicializadas. Pendientes: autorización específica del ajuste de registros técnicos y contraseña privada del propietario.
 
 ## Alcance para aprobar
 Publicar Clamor Conecta en el entorno production de la aplicación existente, en Ohio. Mantener preview con su ejemplo. Estrenar producción sin personas ni movimientos, con Central, San Miguelito, Chorrera y Chiriquí. Cuenta propietaria: jlg477@gmail.com / JLCHOY77; establecer una contraseña privada nueva. Mantener el plan actual, sin dominio comprado, sin merge a main y sin copias automáticas externas.
@@ -11,7 +11,7 @@ Publicar Clamor Conecta en el entorno production de la aplicación existente, en
 4. Confirmar `SCOPED` en el entorno. El rol IAM vinculado tiene PowerUserAccess como política adjunta, pero Amplify limita lo que puede asumir la aplicación mediante SCOPED. No ampliar este modo.
 
 ## Preparación de producción tras aprobar
-Configurar solo las dos variables propias de Clamor; los valores del backend los proporciona Amplify por entorno. Los comandos siguientes escriben en production y aún no se han ejecutado:
+Configurar solo las dos variables propias de Clamor; los valores del backend los proporciona Amplify por entorno. Los dos comandos de variables se ejecutaron y verificaron. El de registros fue rechazado por revisión automática y sigue pendiente de aprobación específica; no reintentarlo sin esa respuesta:
 
 ```sh
 bash 01-TOOLS/AWS/aws.sh amplifygen3 var set CLAMOR_OWNER_EMAIL jlg477@gmail.com --app clamor-conecta --env production --output json
@@ -31,7 +31,7 @@ bash 01-TOOLS/AWS/aws.sh amplifygen3 deploy --app clamor-conecta --env productio
 Con el identificador devuelto, ejecutar `amplifygen3 deployment get --id ID --watch` mediante el mismo wrapper. Anotar ID, estado terminal, commit y URL. Consultar backend y migraciones. HTTP 200 por sí solo no demuestra acceso autenticado. No inventar el enlace antes de que AWS lo asigne.
 
 ## Propietario e inicio
-Provisionar únicamente la cuenta propietaria en el backend production, con contraseña aleatoria no impresa, enviada a la CLI por entrada estándar. No copiar hashes ni contraseñas de preview. La verificación del correo y el establecimiento de contraseña se completan con el propietario mediante la plataforma; no declarar la cuenta verificada sin evidencia.
+Provisionar únicamente la cuenta propietaria en el backend production, con contraseña aleatoria no impresa, enviada a la CLI por entrada estándar. No copiar hashes ni contraseñas de preview. Ejecución observada: el proveedor confirmó que el correo del propietario ya estaba verificado en preview; junto con la aprobación expresa del alta, se utilizó esa evidencia para crear su cuenta productiva verificada. No se trasladaron contraseñas ni sesiones. La elección de contraseña privada por el propietario sigue pendiente mediante el enlace de la plataforma.
 
 El alias JLCHOY77 funciona antes del setup mediante las variables del propietario. La primera sesión verificada permite el setup existente, que crea las cuatro sucursales y el administrador de forma atómica. Confirmar en sesión real: rol administrador, cuatro sucursales, cero personas, cero visitas. No introducir expedientes ficticios para probar producción.
 
@@ -47,9 +47,12 @@ Si falla el primer despliegue, no hay versión productiva anterior a la que volv
 
 ## Entrega pendiente
 - [x] aprobación del alcance final: «si, aprobado», 2026-12-24
-- [ ] variables y registros leídos de vuelta
-- [ ] despliegue SUCCEEDED y URL vigente
-- [ ] backend y migraciones correctos
-- [ ] propietario verificado y acceso real con JLCHOY77
-- [ ] cuatro sucursales, cero ejemplos
-- [ ] plan comprobado después y guía de respaldo entregada
+- [x] variables leídas de vuelta; registros actuales documentados (HTTP5% y WAF sin configuración)
+- [ ] ajuste HTTP/WAF autorizado específicamente y aplicado; revisión automática lo bloqueó
+- [x] despliegue SUCCEEDED y URL vigente
+- [x] backend y migraciones correctos
+- [x] propietario verificado y acceso real con JLCHOY77 comprobado; sesión de comprobación revocada
+- [x] cuatro sucursales, cero ejemplos
+- [x] plan FREE/ACTIVE comprobado después; procedimiento de respaldo documentado
+- [ ] correo para elegir contraseña solicitado tras resolver el ajuste de registros
+- [ ] contraseña privada elegida e ingreso personal del propietario confirmado

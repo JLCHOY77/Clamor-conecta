@@ -1,3 +1,16 @@
+PRODUCCIÓN PUBLICADA — 24-12-2026
+https://clamor-conecta.amplify.app
+Deploymentn38ynpiwkaSUCCEEDED;checkoutd8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2.
+UsuarioJLCHOY77administrador y4sucursales;personas0/visitas0/fichas0. Previewconservado.
+Acceso real comprobado y sesión revocada;AWSFREE/ACTIVE,backendREADY,4migraciones/0pendientes.
+PENDIENTE: revisión automática rechazó apagar registrosHTTP/WAF; pregunta específica enviadaalusuario.
+HTTPcontinúa5%,WAFnull. No reintentar cambio sinrespuesta explícita. Auditoríadeappintacta.
+No se solicitó aún elcorreodecontraseña; el usuario debe elegirla personalmente.
+No reejecutarbootstrap-production-owner.mjs ni scriptsviejosdeclave; cuentayaexiste,contraseñaprovisionalnoconservada.
+Tras resolverautorización: .local-tools/send-production-password-link.mjs compruebaregistros ysolicitaenlace.
+Estado:02-DOCS/wiki/sdd/progress/produccion-amplify.md
+
+--- Preparación anterior ---
 PREPARACIÓN DE PRODUCCIÓN — 24-12-2026
 Head funcional384e66d22d4e5c02df19bd8b9957f59191e6571d.
 Next16.5.3/React19.2.9;183/183 pruebas, tipos/build correctos; revisión independiente0hallazgos.

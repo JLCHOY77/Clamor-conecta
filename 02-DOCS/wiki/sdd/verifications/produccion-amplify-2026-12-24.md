@@ -1,5 +1,14 @@
 # Verificación de preparación — 24 de diciembre
 
+## Estreno productivo posterior a la aprobación
+Usuario: «si, aprobado». Checkout d8fc1abe0c0c5686a9f1fca54fe42c9c65406aa2; código funcional idéntico al revisado. Deployment n38ynpiwka SUCCEEDED y activo en https://clamor-conecta.amplify.app. Backend READY; cuatro migraciones aplicadas, cero pendientes. Login y logo HTTP200; marca/no-referrer comprobados. Variables coinciden con propietario/alias aprobados. SCOPED y AWS FREE/ACTIVE conservados.
+
+Cuenta propietaria de producción nueva, sin copiar contraseña ni sesión de preview. Evidencia previa: EmailVerified=true en el proveedor para el mismo propietario, quien confirmó su correo y autorizó el alta. Contraseña aleatoria de provisión solo en memoria, nunca impresa ni guardada. Acceso autenticado con JLCHOY77, setup existente y estado final administrador/cuatro sucursales comprobados. Logout correcto y petición posterior con esa sesión rechazada con 401.
+
+Conteos de producción: personas0, visitas0, sucursales4, usuariosactivos1, fichas0. Preview: personas1, visitas1, sucursales4, usuariosactivos1, fichas1. Sin expedientes reales leídos ni exportados.
+
+Limitación actual: el envío del enlace para escoger contraseña sigue pendiente. La revisión automática rechazó desactivar registros HTTP/WAF por monitoreo y alcance de autorización; pregunta específica enviada al usuario. HTTP permanece ENABLED/5% y WAF null. La auditoría de la aplicación no se modificó. No se afirma ingreso personal del propietario con una contraseña elegida por él.
+
 ## Base observada
 Commit inicial 1e28f2744f7bec92a19b173bcb1c118d756a1c7e. Árbol limpio y rama migracion-amplify alineada con origin al inicio. Sesión AWS vigente, backend READY, cuenta FREE/ACTIVE. Production: sin URL, despliegue, rama de backend ni variables. Permisos del entorno SCOPED. Registros HTTP a CloudWatch habilitados al 5%; registros PostgreSQL habilitados. Sin cambios remotos en esta preparación.
 
